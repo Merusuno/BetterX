@@ -87,10 +87,14 @@
     const a = templateLink.cloneNode(true);
     const labelText = getItemDisplayLabel(item.id);
     const href = st.resolveHref(item);
+    const disc = st.getAccountDiscovery();
 
     a.removeAttribute('data-testid');
     a.removeAttribute('data-bx-hidden');
     a.setAttribute('data-bx-custom-nav', item.id);
+    a.setAttribute('data-bx-tpl-cls', templateLink.className);
+    a.setAttribute('data-bx-tpl-compact', templateLink.querySelector('span') ? '0' : '1');
+    a.setAttribute('data-bx-icon-live', disc.icons?.[item.id] ? '1' : '0');
     a.setAttribute('href', href);
     a.setAttribute('aria-label', labelText);
     if (isNavHrefActive(href)) a.setAttribute('data-bx-nav-active', '1');
@@ -271,6 +275,9 @@
       }
     }
 
+    const tplCompact = templateLink ? (templateLink.querySelector('span') ? '0' : '1') : '0';
+    const tplCls = templateLink ? templateLink.className : '';
+
     for (const [id, customEl] of customById.entries()) {
       const item = cfg.NAV_ITEM_MAP[id];
       const shouldExist =
@@ -280,10 +287,24 @@
         sidebarIndexMap.has(id) &&
         !nativeById.has(id) &&
         (!s.hiddenNav[id] || item.lockedVisible);
-      if (!shouldExist) {
+      const layoutChanged =
+        templateLink &&
+        (customEl.getAttribute('data-bx-tpl-compact') !== tplCompact ||
+          customEl.getAttribute('data-bx-tpl-cls') !== tplCls);
+      const needsLiveIconUpgrade =
+        customEl.getAttribute('data-bx-icon-live') !== '1' && Boolean(disc.icons?.[id]);
+
+      if (!shouldExist || layoutChanged) {
         customEl.remove();
         customById.delete(id);
       } else {
+        if (needsLiveIconUpgrade) {
+          const oldSvg = customEl.querySelector('svg');
+          if (oldSvg) {
+            oldSvg.replaceWith(buildNavIconElement(id, oldSvg.getAttribute('class') || ''));
+            customEl.setAttribute('data-bx-icon-live', '1');
+          }
+        }
         const href = st.resolveHref(item);
         if (isNavHrefActive(href)) customEl.setAttribute('data-bx-nav-active', '1');
         else customEl.removeAttribute('data-bx-nav-active');
