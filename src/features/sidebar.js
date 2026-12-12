@@ -363,10 +363,7 @@
     }
 
     if (moreBtn) {
-      const hasMissingMoreIcon = s.sidebarOrder.some(
-        (id) => cfg.NAV_ITEM_MAP[id]?.defaultZone === 'more' && !getLiveIcon(id)
-      );
-      if (countVisibleMoreItems(nativeById) === 0 && !hasMissingMoreIcon) {
+      if (countVisibleMoreItems(nativeById) === 0) {
         moreBtn.setAttribute('data-bx-hidden', '1');
       } else {
         moreBtn.removeAttribute('data-bx-hidden');
