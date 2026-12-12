@@ -85,7 +85,7 @@
     }
 
     const moneyEls = primary.querySelectorAll(
-      'a[href^="/i/money"], button[aria-label*="Money" i], button[data-testid*="money" i]'
+      'a[href^="/i/money"], button[aria-label*="Money" i]:not([aria-label*="@"]), button[data-testid*="money" i]'
     );
     for (const el of moneyEls) {
       el.setAttribute('data-bx-profile-el', 'xmoney');
