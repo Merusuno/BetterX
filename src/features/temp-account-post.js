@@ -4,6 +4,15 @@
   let draftRestored = false;
   let navigatedToReturnPath = false;
   let switching = false;
+  let skipLeavePromptUntil = 0;
+
+  window.addEventListener(
+    'beforeunload',
+    (event) => {
+      if (Date.now() < skipLeavePromptUntil) event.stopImmediatePropagation();
+    },
+    true
+  );
 
   function closePopover() {
     const existing = document.getElementById('betterx-account-popover');
@@ -226,6 +235,7 @@
         return m && m[1].toLowerCase() === targetHandle.toLowerCase();
       });
       if (targetCell) {
+        skipLeavePromptUntil = Date.now() + 15000;
         targetCell.click();
         return;
       }
