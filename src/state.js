@@ -79,7 +79,8 @@
     const s = state.settings;
 
     syncPageKind();
-    root.setAttribute('data-bx-right-mode', s.rightHiddenMode || 'default');
+    const isEmbedded = root.hasAttribute('data-bx-embedded');
+    root.setAttribute('data-bx-right-mode', isEmbedded ? 'default' : s.rightHiddenMode);
 
     const preHideKeys = ['follow', 'calls', 'grok', 'money', 'history', 'premium'];
     const sidebarSet = new Set(s.sidebarOrder);

@@ -12,6 +12,7 @@
 
     const tickEmbedded = () => {
       st.syncTheme();
+      window.__BetterXFeatures.newAccountDim.applyNewAccountDimming();
 
       const ta = document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"]');
       if (ta) {
@@ -46,6 +47,9 @@
         tickEmbedded();
       }
     });
+
+    st.onStateChange(tickEmbedded);
+    st.loadStorage();
 
     const start = () => {
       tickEmbedded();
