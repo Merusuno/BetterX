@@ -4,6 +4,29 @@
   let hideTimer = null;
   let lastBadge = 0;
 
+  const X_ACCENTS = {
+    'rgb(29, 155, 240)': '#ffffff',
+    'rgb(255, 212, 0)': '#0f1419',
+    'rgb(249, 24, 128)': '#ffffff',
+    'rgb(120, 86, 255)': '#ffffff',
+    'rgb(255, 122, 0)': '#ffffff',
+    'rgb(0, 186, 124)': '#ffffff',
+  };
+
+  function applyAccent(bubble, anchor) {
+    const candidates = [
+      ...anchor.querySelectorAll('[aria-live]'),
+      ...document.querySelectorAll('[data-testid="primaryColumn"] [role="tab"][aria-selected="true"] div'),
+    ];
+    for (const el of candidates) {
+      const color = getComputedStyle(el).backgroundColor;
+      if (!X_ACCENTS[color]) continue;
+      bubble.style.setProperty('--bx-bubble-bg', color);
+      bubble.style.setProperty('--bx-bubble-fg', X_ACCENTS[color]);
+      return;
+    }
+  }
+
   const isOnNotifications = () => location.pathname.startsWith('/notifications');
 
   function whenVisible(fn) {
@@ -58,6 +81,8 @@
     bubble.className = 'bx-notif-bubble';
     bubble.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
     bubble.style.left = `${Math.round(rect.right + 10)}px`;
+
+    applyAccent(bubble, anchor);
 
     for (const entry of entries) {
       const item = document.createElement('span');
