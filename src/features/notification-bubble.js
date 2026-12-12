@@ -2,7 +2,22 @@
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
   let hideTimer = null;
-  let shownForCountsKey = '';
+  let lastBadge = 0;
+
+  const isOnNotifications = () => location.pathname.startsWith('/notifications');
+
+  function whenVisible(fn) {
+    if (document.visibilityState === 'visible') {
+      fn();
+      return;
+    }
+    const onChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', onChange);
+      fn();
+    };
+    document.addEventListener('visibilitychange', onChange);
+  }
 
   function dismissBubble() {
     const existing = document.getElementById('betterx-notif-bubble');
@@ -11,28 +26,32 @@
     setTimeout(() => existing.remove(), 220);
   }
 
-  function renderBubble(counts) {
-    if (!st.state.settings.notifications?.showNotifBubble) return;
-    const anchor = document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]');
-    if (!anchor) return;
+  function renderBubble(counts, attempt = 0) {
+    const settings = st.state.settings.notifications;
+    if (!settings?.showNotifBubble || isOnNotifications()) return;
 
+    let other = counts.other || 0;
+    if (!settings.hideNotifCommunityNotes) other += counts.note || 0;
+    if (!settings.hideNotifRecommended) other += counts.recommended || 0;
     const entries = [
-      { key: 'like', count: counts.like || 0, icon: 'act_like' },
-      { key: 'reply', count: counts.reply || 0, icon: 'act_reply' },
-      { key: 'retweet', count: counts.retweet || 0, icon: 'act_retweet' },
-      { key: 'follow', count: counts.follow || 0, icon: 'act_follow' },
+      { count: counts.like || 0, icon: 'act_like' },
+      { count: counts.reply || 0, icon: 'act_reply' },
+      { count: counts.retweet || 0, icon: 'act_retweet' },
+      { count: counts.follow || 0, icon: 'act_follow' },
+      { count: other, icon: 'act_other' },
     ].filter((e) => e.count > 0);
-
     if (entries.length === 0) return;
 
-    const key = entries.map((e) => `${e.key}:${e.count}`).join(',');
-    if (key === shownForCountsKey) return;
-    shownForCountsKey = key;
+    const anchor = document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]');
+    const rect = (anchor?.firstElementChild || anchor)?.getBoundingClientRect();
+    if (!rect?.width) {
+      if (attempt < 20) setTimeout(() => renderBubble(counts, attempt + 1), 300);
+      return;
+    }
 
     const old = document.getElementById('betterx-notif-bubble');
     if (old) old.remove();
 
-    const rect = anchor.getBoundingClientRect();
     const bubble = document.createElement('button');
     bubble.id = 'betterx-notif-bubble';
     bubble.type = 'button';
@@ -71,12 +90,28 @@
     hideTimer = setTimeout(dismissBubble, 6000);
   }
 
+  function readBadge() {
+    const link = document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]');
+    if (!link) return null;
+    const digits = (link.querySelector('[aria-live]')?.textContent || '').match(/\d+/);
+    return digits ? Number(digits[0]) : 0;
+  }
+
+  function checkBadge() {
+    const badge = readBadge();
+    if (badge === null || badge === lastBadge) return;
+    const increased = badge > lastBadge;
+    lastBadge = badge;
+    if (!increased || isOnNotifications() || !st.state.settings.notifications?.showNotifBubble) return;
+    window.dispatchEvent(new CustomEvent('bx:request-notif-counts'));
+  }
+
   window.addEventListener('bx:notif-counts', (event) => {
     if (event.detail && typeof event.detail === 'object') {
-      renderBubble(event.detail);
+      whenVisible(() => renderBubble(event.detail));
     }
   });
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.notifBubble = { renderBubble, dismissBubble };
+  window.__BetterXFeatures.notifBubble = { checkBadge, renderBubble, dismissBubble };
 })();

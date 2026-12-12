@@ -47,31 +47,68 @@
     }
   }
 
-  function extractNotificationBreakdown(json) {
-    const notifications = json?.globalObjects?.notifications;
-    if (!notifications || typeof notifications !== 'object') return;
+  function classifyNotificationEntry(item, notifications) {
+    const element = String(item.clientEventInfo?.element || '').toLowerCase();
+    const icon = String(notifications[item.content?.notification?.id]?.icon?.id || '').toLowerCase();
+    if (element.includes('birdwatch') || icon.includes('birdwatch')) return 'note';
+    if (element.includes('liked') || icon.includes('heart')) return 'like';
+    if (element.includes('retweeted') || icon.includes('retweet')) return 'retweet';
+    if (element.includes('followed_you') || icon.includes('person')) return 'follow';
+    if (/recommend|magic_rec/.test(`${element} ${icon}`)) return 'recommended';
+    if (item.content?.tweet || /replied|mention|quoted/.test(element)) return 'reply';
+    return 'other';
+  }
+
+  function countUnreadNotifications(json) {
     const instructions = json?.timeline?.instructions || [];
-    let unreadIndex = null;
-    for (const inst of instructions) {
-      if (inst?.markEntriesUnreadGreaterThanSortIndex?.sortIndex) {
-        unreadIndex = String(inst.markEntriesUnreadGreaterThanSortIndex.sortIndex);
-      }
+    const notifications = json?.globalObjects?.notifications || {};
+    const readIndex = Number(
+      instructions.find((i) => i?.markEntriesUnreadGreaterThanSortIndex)
+        ?.markEntriesUnreadGreaterThanSortIndex.sortIndex
+    );
+    if (!readIndex) return null;
+    const counts = {};
+    for (const entry of instructions.flatMap((i) => i?.addEntries?.entries || [])) {
+      const item = entry.content?.item;
+      if (!item?.content || Number(entry.sortIndex) <= readIndex) continue;
+      const kind = classifyNotificationEntry(item, notifications);
+      counts[kind] = (counts[kind] || 0) + 1;
     }
-    const counts = { like: 0, retweet: 0, reply: 0, follow: 0 };
-    for (const n of Object.values(notifications)) {
-      if (!n || typeof n !== 'object') continue;
-      if (unreadIndex && n.timestampMs && String(n.timestampMs) <= unreadIndex) continue;
-      const iconId = String(n.icon?.id || '').toLowerCase();
-      if (iconId.includes('heart') || iconId.includes('like')) counts.like++;
-      else if (iconId.includes('retweet')) counts.retweet++;
-      else if (iconId.includes('reply') || iconId.includes('mention')) counts.reply++;
-      else if (iconId.includes('person') || iconId.includes('follow')) counts.follow++;
-    }
-    const total = counts.like + counts.retweet + counts.reply + counts.follow;
-    if (total > 0) {
-      window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: counts }));
+    return counts;
+  }
+
+  const API_HEADERS = [
+    'authorization',
+    'x-csrf-token',
+    'x-twitter-active-user',
+    'x-twitter-auth-type',
+    'x-twitter-client-language',
+  ];
+  let apiHeaders = null;
+
+  function isOwnApiUrl(url) {
+    try {
+      const u = new URL(url, location.href);
+      return u.origin === location.origin && u.pathname.startsWith('/i/api/');
+    } catch {
+      return false;
     }
   }
+
+  window.addEventListener('bx:request-notif-counts', async () => {
+    for (let i = 0; i < 40 && !apiHeaders; i++) await new Promise((r) => setTimeout(r, 250));
+    if (!apiHeaders) return;
+    try {
+      const res = await origFetch.call(
+        window,
+        '/i/api/2/notifications/all.json?count=40&include_tweet_replies=1',
+        { headers: apiHeaders, credentials: 'include' }
+      );
+      if (!res.ok) return;
+      const counts = countUnreadNotifications(await res.json());
+      if (counts) window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: counts }));
+    } catch {}
+  });
 
   function sniffJsonResponse(url, text) {
     if (!text || text.length < 20) return;
@@ -93,11 +130,6 @@
         }
       } catch {}
       return;
-    }
-    if (url.includes('/notifications/all.json') || url.includes('NotificationsTimeline')) {
-      try {
-        extractNotificationBreakdown(JSON.parse(text));
-      } catch {}
     }
     if (url.includes('/i/api/graphql/') || url.includes('/i/api/2/')) {
       if (!text.includes('created_at')) return;
@@ -136,9 +168,22 @@
 
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;
+  const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+  const xhrHeaders = new WeakMap();
+
+  XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+    const key = String(name).toLowerCase();
+    if (API_HEADERS.includes(key) && isOwnApiUrl(xhrUrls.get(this) || '')) {
+      const headers = { ...xhrHeaders.get(this), [key]: value };
+      xhrHeaders.set(this, headers);
+      if (headers.authorization && headers['x-csrf-token']) apiHeaders = headers;
+    }
+    return origSetHeader.apply(this, arguments);
+  };
 
   XMLHttpRequest.prototype.open = function (method, url) {
-    xhrUrls.set(this, typeof url === 'string' ? url : '');
+    xhrUrls.set(this, String(url || ''));
+    xhrHeaders.delete(this);
     return origOpen.apply(this, arguments);
   };
 

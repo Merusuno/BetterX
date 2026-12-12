@@ -37,6 +37,7 @@
     features.rightSidebar.tagRightSidebarCards();
     features.profileCleanup.cleanProfileElements();
     features.notificationsFilter.applyNotificationsFilter();
+    features.notifBubble.checkBadge();
     features.newAccountDim.applyNewAccountDimming();
     features.dualTimeline.scanHomeTimelineTabs();
     features.dualTimeline.ensureSecondTimelinePane();
