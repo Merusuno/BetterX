@@ -24,7 +24,8 @@
 
   function buildNavIconElement(id, className) {
     const disc = st.getAccountDiscovery();
-    const cached = disc.icons?.[id];
+    const sharedIcons = st.state.discoveryByAccount.__shared__?.icons || {};
+    const cached = disc.icons?.[id] || sharedIcons[id];
     if (cached && Array.isArray(cached.paths) && cached.paths.length > 0) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', cached.viewBox || '0 0 24 24');
@@ -41,6 +42,16 @@
     }
     const item = cfg.NAV_ITEM_MAP[id];
     return cfg.createUiIcon(item?.fallbackIcon || 'dot', className);
+  }
+
+  function saveSharedIcon(id, liveSvg) {
+    if (!st.state.discoveryByAccount.__shared__) {
+      st.state.discoveryByAccount.__shared__ = { icons: {} };
+    }
+    if (!st.state.discoveryByAccount.__shared__.icons) {
+      st.state.discoveryByAccount.__shared__.icons = {};
+    }
+    st.state.discoveryByAccount.__shared__.icons[id] = liveSvg;
   }
 
   function getItemDisplayLabel(id) {
@@ -238,6 +249,7 @@
         const liveSvg = captureLiveSvg(child);
         if (liveSvg && (!disc.icons[id] || disc.icons[id].paths[0] !== liveSvg.paths[0])) {
           disc.icons[id] = liveSvg;
+          saveSharedIcon(id, liveSvg);
           discChanged = true;
         }
 
@@ -390,6 +402,7 @@
           const liveSvg = captureLiveSvg(child);
           if (liveSvg && (!disc.icons[id] || disc.icons[id].paths[0] !== liveSvg.paths[0])) {
             disc.icons[id] = liveSvg;
+            saveSharedIcon(id, liveSvg);
             discChanged = true;
           }
         }

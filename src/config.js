@@ -60,6 +60,48 @@
     bird: [
       ['path', { d: 'M22 5.8c-.7.3-1.5.5-2.3.6.8-.5 1.5-1.3 1.8-2.2-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.6 11.6 0 0 1 3.4 4.6a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5v.1a4.1 4.1 0 0 0 3.3 4c-.6.2-1.2.2-1.8.1a4.1 4.1 0 0 0 3.8 2.8A8.2 8.2 0 0 1 2 18.4 11.6 11.6 0 0 0 8.3 20.2c7.5 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2.2z', fill: '#1d9bf0' }],
     ],
+    nav_lists: [
+      ['rect', { x: '4', y: '4', width: '16', height: '16', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['line', { x1: '8', y1: '9', x2: '16', y2: '9', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+      ['line', { x1: '8', y1: '13', x2: '16', y2: '13', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+      ['line', { x1: '8', y1: '17', x2: '13', y2: '17', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+    ],
+    nav_communities: [
+      ['circle', { cx: '9', cy: '9', r: '2.8', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['circle', { cx: '16', cy: '10', r: '2.2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6' }],
+      ['path', { d: 'M4 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+      ['path', { d: 'M15 15c2 0 3.6 1.2 4 3.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
+    ],
+    nav_premium: [
+      ['polygon', { points: '12,3 14.8,8.8 21,9.6 16.4,14 17.6,20.2 12,17.2 6.4,20.2 7.6,14 3,9.6 9.2,8.8', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linejoin': 'round' }],
+    ],
+    nav_creator: [
+      ['polygon', { points: '12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linejoin': 'round' }],
+    ],
+    nav_articles: [
+      ['rect', { x: '5', y: '3', width: '14', height: '18', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['line', { x1: '8', y1: '8', x2: '16', y2: '8', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
+      ['line', { x1: '8', y1: '12', x2: '16', y2: '12', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
+      ['line', { x1: '8', y1: '16', x2: '12', y2: '16', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
+    ],
+    nav_business: [
+      ['rect', { x: '3', y: '7', width: '18', height: '13', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['path', { d: 'M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+    ],
+    nav_ads: [
+      ['rect', { x: '3', y: '5', width: '18', height: '14', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['polyline', { points: '9,15 15,9', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+      ['polyline', { points: '10,9 15,9 15,14', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
+    ],
+    nav_spaces: [
+      ['rect', { x: '9', y: '3', width: '6', height: '11', rx: '3', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['path', { d: 'M5 11a7 7 0 0 0 14 0', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+      ['line', { x1: '12', y1: '18', x2: '12', y2: '21', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
+    ],
+    nav_settings: [
+      ['circle', { cx: '12', cy: '12', r: '3', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
+      ['circle', { cx: '12', cy: '12', r: '8', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-dasharray': '3.2 2.4' }],
+    ],
     dot: [
       ['circle', { cx: '12', cy: '12', r: '3.5', fill: 'currentColor' }],
     ],
@@ -361,6 +403,7 @@
       labelJa: 'リスト',
       labelEn: 'Lists',
       href: '/{username}/lists',
+      fallbackIcon: 'nav_lists',
       defaultZone: 'more',
       defaultHidden: false,
       match: (el) => {
@@ -373,6 +416,7 @@
       labelJa: 'コミュニティ',
       labelEn: 'Communities',
       href: '/{username}/communities',
+      fallbackIcon: 'nav_communities',
       defaultZone: 'more',
       defaultHidden: false,
       match: (el) => {
@@ -388,6 +432,7 @@
       labelJa: 'プレミアム',
       labelEn: 'Premium',
       href: '/i/premium_sign_up',
+      fallbackIcon: 'nav_premium',
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => {
@@ -403,6 +448,7 @@
       labelJa: 'クリエイタースタジオ',
       labelEn: 'Creator Studio',
       href: '/i/jf/creators/studio',
+      fallbackIcon: 'nav_creator',
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => (el.getAttribute('href') || '').startsWith('/i/jf/creators'),
@@ -412,6 +458,7 @@
       labelJa: '記事',
       labelEn: 'Articles',
       href: '/compose/articles',
+      fallbackIcon: 'nav_articles',
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => (el.getAttribute('href') || '').startsWith('/compose/articles'),
@@ -421,6 +468,7 @@
       labelJa: 'ビジネス',
       labelEn: 'Business',
       href: '/i/verified-orgs-signup',
+      fallbackIcon: 'nav_business',
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => (el.getAttribute('href') || '').startsWith('/i/verified-orgs-signup'),
@@ -431,6 +479,7 @@
       labelEn: 'Ads',
       href: 'https://ads.x.com/?ref=gl-tw-tw-twitter-ads-rweb',
       external: true,
+      fallbackIcon: 'nav_ads',
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => (el.getAttribute('href') || '').startsWith('https://ads.x.com'),
@@ -440,6 +489,7 @@
       labelJa: 'スペースを作成',
       labelEn: 'Create your Space',
       href: '/i/spaces/start',
+      fallbackIcon: 'nav_spaces',
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => (el.getAttribute('href') || '').startsWith('/i/spaces/start'),
@@ -449,6 +499,7 @@
       labelJa: '設定とプライバシー',
       labelEn: 'Settings and privacy',
       href: '/settings',
+      fallbackIcon: 'nav_settings',
       defaultZone: 'more',
       defaultHidden: false,
       lockedVisible: true,
