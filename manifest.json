@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BetterX",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Customize X sidebars, dual timelines, profile clutter, new-account dimming, and temporary composer account switching.",
   "permissions": [
     "storage",
