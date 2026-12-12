@@ -602,8 +602,22 @@
     }
   }
 
+  let savedNativeTitle = null;
+
+  function getTitleForView(view) {
+    if (view === 'sidebar') return `${cfg.t('pivotSidebarTitle')} / X`;
+    if (view === 'right') return `${cfg.t('pivotRightTitle')} / X`;
+    if (view === 'notifications') return `${cfg.t('pivotNotifTitle')} / X`;
+    if (view === 'profile') return `${cfg.t('pivotProfileTitle')} / X`;
+    return 'Better X / X';
+  }
+
   function openView(view, updateHash = true) {
+    if (!st.state.activeView && savedNativeTitle === null) {
+      savedNativeTitle = document.title;
+    }
     st.state.activeView = view;
+    document.title = getTitleForView(view);
     if (updateHash) {
       const nextHash = hashForView(view);
       if (location.hash !== nextHash) {
@@ -615,6 +629,10 @@
 
   function closePanel(clearHash = true) {
     st.state.activeView = null;
+    if (savedNativeTitle !== null) {
+      document.title = savedNativeTitle;
+      savedNativeTitle = null;
+    }
     if (clearHash && location.hash.startsWith('#betterx')) {
       history.replaceState(history.state, '', `${location.pathname}${location.search}`);
     }
@@ -678,6 +696,7 @@
     }
 
     if (needsBuild) {
+      document.title = getTitleForView(view);
       panel.dataset.bxView = view;
       panel.textContent = '';
       if (view === 'home') panel.appendChild(buildHomeView(isSingleColumn));
