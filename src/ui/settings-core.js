@@ -90,8 +90,8 @@
     textWrap.appendChild(labelEl);
     textWrap.appendChild(descEl);
 
-    const switchWrap = document.createElement('span');
-    switchWrap.className = 'bx-switch';
+    const boxWrap = document.createElement('span');
+    boxWrap.className = 'bx-checkbox';
 
     const input = document.createElement('input');
     input.type = 'checkbox';
@@ -99,14 +99,15 @@
     if (dataAttrName) input.setAttribute(dataAttrName, dataAttrVal);
     input.addEventListener('change', () => onChange(input.checked));
 
-    const track = document.createElement('span');
-    track.className = 'bx-switch-track';
+    const box = document.createElement('span');
+    box.className = 'bx-checkbox-box';
+    box.appendChild(cfg.createUiIcon('check'));
 
-    switchWrap.appendChild(input);
-    switchWrap.appendChild(track);
+    boxWrap.appendChild(input);
+    boxWrap.appendChild(box);
 
     row.appendChild(textWrap);
-    row.appendChild(switchWrap);
+    row.appendChild(boxWrap);
     return row;
   }
 
@@ -185,6 +186,7 @@
             sidebarOrder: def.sidebarOrder,
             moreOrder: def.moreOrder,
             hiddenNav: def.hiddenNav,
+            useBirdLogo: def.useBirdLogo,
           });
           rerenderIfOpen();
           st.showToast(cfg.t('sidebarResetToast'));
@@ -196,6 +198,20 @@
     intro.className = 'bx-panel-intro';
     intro.textContent = cfg.t('sidebarIntro');
     frag.appendChild(intro);
+
+    const logoSec = document.createElement('div');
+    logoSec.className = 'bx-section';
+    logoSec.appendChild(
+      buildToggleRow(
+        cfg.t('useBirdLogoLabel'),
+        cfg.t('useBirdLogoDesc'),
+        s.useBirdLogo,
+        'data-bx-bird-logo',
+        '1',
+        (checked) => st.saveSettings({ ...st.state.settings, useBirdLogo: checked })
+      )
+    );
+    frag.appendChild(logoSec);
 
     frag.appendChild(
       editor.buildEditorSection('sidebar', cfg.t('sectionSidebar'), 'sidebar_customize', s.sidebarOrder, panel, rerenderIfOpen)
@@ -224,6 +240,10 @@
             rightHiddenMode: def.rightHiddenMode,
             secondTimelineTabIndex: def.secondTimelineTabIndex,
             newAccountDimDays: def.newAccountDimDays,
+            newAccountAction: def.newAccountAction,
+            newAccountExcludeFollowing: def.newAccountExcludeFollowing,
+            newAccountExcludeFollowers: def.newAccountExcludeFollowers,
+            newAccountKeywords: def.newAccountKeywords,
           });
           rerenderIfOpen();
           st.showToast(cfg.t('rightResetToast'));
@@ -291,16 +311,72 @@
         const val = Math.max(1, parseInt(dayInput.value, 10) || 14);
         dayInput.value = String(val);
         st.saveSettings({ ...st.state.settings, newAccountDimDays: val });
-        dayInput.focus();
+        rerenderIfOpen();
       } else {
         customWrap.style.display = 'none';
         st.saveSettings({ ...st.state.settings, newAccountDimDays: parseInt(select.value, 10) || 0 });
+        rerenderIfOpen();
       }
     });
 
     selectRow.appendChild(select);
     selectRow.appendChild(customWrap);
     newAccSec.appendChild(selectRow);
+
+    if (currentDays > 0) {
+      const actionRow = document.createElement('div');
+      actionRow.className = 'bx-select-row';
+      const actionSelect = document.createElement('select');
+      actionSelect.className = 'bx-select';
+      actionSelect.setAttribute('data-bx-new-acc-action', '1');
+      for (const act of [
+        { val: 'dim', label: cfg.t('newAccActionDim') },
+        { val: 'hide', label: cfg.t('newAccActionHide') },
+      ]) {
+        const opt = document.createElement('option');
+        opt.value = act.val;
+        opt.textContent = act.label;
+        if (s.newAccountAction === act.val) opt.selected = true;
+        actionSelect.appendChild(opt);
+      }
+      actionSelect.addEventListener('change', () => {
+        st.saveSettings({ ...st.state.settings, newAccountAction: actionSelect.value });
+      });
+      actionRow.appendChild(actionSelect);
+      newAccSec.appendChild(actionRow);
+
+      const [efLabel, efDesc] = cfg.t('newAccExcludeFollowing');
+      newAccSec.appendChild(
+        buildToggleRow(efLabel, efDesc, s.newAccountExcludeFollowing, 'data-bx-ef', '1', (checked) => {
+          st.saveSettings({ ...st.state.settings, newAccountExcludeFollowing: checked });
+        })
+      );
+
+      const [erLabel, erDesc] = cfg.t('newAccExcludeFollowers');
+      newAccSec.appendChild(
+        buildToggleRow(erLabel, erDesc, s.newAccountExcludeFollowers, 'data-bx-er', '1', (checked) => {
+          st.saveSettings({ ...st.state.settings, newAccountExcludeFollowers: checked });
+        })
+      );
+
+      const kwBlock = document.createElement('div');
+      kwBlock.className = 'bx-input-block';
+      const kwLabel = document.createElement('span');
+      kwLabel.className = 'bx-setting-desc';
+      kwLabel.textContent = cfg.t('newAccKeywordsLabel');
+      const kwInput = document.createElement('input');
+      kwInput.type = 'text';
+      kwInput.className = 'bx-text-input';
+      kwInput.value = s.newAccountKeywords || '';
+      kwInput.placeholder = cfg.t('newAccKeywordsPlaceholder');
+      kwInput.addEventListener('input', () => {
+        st.saveSettings({ ...st.state.settings, newAccountKeywords: kwInput.value });
+      });
+      kwBlock.appendChild(kwLabel);
+      kwBlock.appendChild(kwInput);
+      newAccSec.appendChild(kwBlock);
+    }
+
     frag.appendChild(newAccSec);
 
     const rightSec = document.createElement('div');

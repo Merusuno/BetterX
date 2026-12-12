@@ -108,6 +108,10 @@ html[data-bx-hide-profile-verify="1"] [data-testid="primaryColumn"] [data-bx-pro
   display: none !important;
 }
 
+html[data-bx-hide-profile-imagine="1"] [data-bx-profile-el="imagine"] {
+  display: none !important;
+}
+
 html[data-bx-hide-profile-who-to-follow="1"] [data-testid="primaryColumn"] [data-bx-profile-el="who-to-follow"] {
   display: none !important;
 }
@@ -117,23 +121,39 @@ html[data-bx-hide-profile-xmoney="1"] [data-testid="primaryColumn"] [data-bx-pro
   display: none !important;
 }
 
-[data-bx-notif-hidden="1"] {
+[data-bx-notif-hidden="1"],
+[data-bx-chat-hidden="1"] {
   display: none !important;
 }
 
-article[data-testid="tweet"][data-bx-new-account="1"] {
+article[data-testid="tweet"][data-bx-new-account="dim"] {
   opacity: 0.35 !important;
   transition: opacity 0.18s ease;
 }
 
-article[data-testid="tweet"][data-bx-new-account="1"]:hover {
+article[data-testid="tweet"][data-bx-new-account="dim"]:hover {
   opacity: 0.85 !important;
 }
 
-html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) [data-testid="primaryColumn"] {
-  max-width: 920px !important;
+[data-testid="cellInnerDiv"]:has(article[data-testid="tweet"][data-bx-new-account="hide"]),
+article[data-testid="tweet"][data-bx-new-account="hide"] {
+  display: none !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) main[role="main"] {
+  align-items: center !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) main[role="main"] > div {
   width: 100% !important;
-  flex-grow: 1 !important;
+  max-width: clamp(640px, 64vw, 760px) !important;
+  margin: 0 auto !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) [data-testid="primaryColumn"] {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 auto !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"]:not([data-bx-page="settings"]) main[role="main"] > div {
@@ -923,15 +943,17 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   color: var(--bx-text-muted);
 }
 
-.bx-switch {
+.bx-checkbox {
   position: relative;
-  display: inline-block;
-  width: 40px;
-  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
 
-.bx-switch input {
+.bx-checkbox input {
   opacity: 0;
   position: absolute;
   inset: 0;
@@ -942,38 +964,41 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   z-index: 1;
 }
 
-.bx-switch-track {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background-color: var(--bx-switch-off);
-  transition: background-color 0.18s ease;
+.bx-checkbox-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  border: 2px solid var(--bx-text-muted);
+  background-color: transparent;
+  color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.bx-switch-track::before {
-  content: "";
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  left: 2px;
-  top: 2px;
-  border-radius: 50%;
-  background-color: var(--bx-switch-knob);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  transition: transform 0.18s ease;
+.bx-checkbox-box svg {
+  width: 14px;
+  height: 14px;
 }
 
-.bx-switch input:checked + .bx-switch-track {
+.bx-checkbox input:checked + .bx-checkbox-box {
   background-color: var(--bx-accent);
+  border-color: var(--bx-accent);
+  color: #ffffff;
 }
 
-.bx-switch input:checked + .bx-switch-track::before {
-  transform: translateX(18px);
-}
-
-.bx-switch input:focus-visible + .bx-switch-track {
+.bx-checkbox input:focus-visible + .bx-checkbox-box {
   outline: 2px solid var(--bx-accent);
   outline-offset: 2px;
+}
+
+.bx-input-block {
+  padding: 6px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .bx-radio-group {
