@@ -98,6 +98,10 @@
     ];
   }
 
+  function selectFrameTab(iframe, index) {
+    iframe.contentWindow?.postMessage({ type: 'bx:select-tab', index }, location.origin);
+  }
+
   function renderChips(pane, tabs, tabIndex) {
     const bar = pane.querySelector('.bx-deck-bar');
     const chipsKey = JSON.stringify([tabs, tabIndex]);
@@ -147,11 +151,7 @@
       const iframe = existing.querySelector('iframe');
       if (iframe && iframe.dataset.bxTabIndex !== String(tabIndex)) {
         iframe.dataset.bxTabIndex = String(tabIndex);
-        try {
-          iframe.contentWindow?.postMessage({ type: 'bx:select-tab', index: tabIndex }, location.origin);
-        } catch {
-          iframe.src = targetUrl;
-        }
+        selectFrameTab(iframe, tabIndex);
       }
       renderChips(existing, tabs, tabIndex);
       return;
@@ -176,7 +176,11 @@
     const iframe = document.createElement('iframe');
     iframe.className = 'bx-deck-iframe';
     iframe.dataset.bxTabIndex = String(tabIndex);
-    iframe.addEventListener('load', () => iframe.classList.add('is-loaded'));
+    iframe.addEventListener('load', () => {
+      iframe.classList.add('is-loaded');
+      const current = iframe.dataset.bxTabIndex;
+      if (current !== String(tabIndex)) selectFrameTab(iframe, Number(current));
+    });
     iframe.src = targetUrl;
 
     pane.appendChild(bar);
