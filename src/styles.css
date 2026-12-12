@@ -148,9 +148,11 @@ html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-
   flex-grow: 1 !important;
 }
 
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) header[role="banner"] > div,
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) header[role="banner"] > div > div,
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) header[role="banner"] > div > div > div {
+  width: 236px !important;
   padding-right: 4px !important;
-  width: 244px !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) main[role="main"] {
