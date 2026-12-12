@@ -1,5 +1,9 @@
 (() => {
   const st = window.__BetterXState;
+  const CHAT_STYLE_ID = 'betterx-chat-style';
+  const CHAT_SUGGESTION = '[data-testid^="dm-cold-inbox-suggestion-"]';
+  const CHAT_HIDE_CSS = `li:has(${CHAT_SUGGESTION}), li:has(h2):has(+ li ${CHAT_SUGGESTION}) { display: none !important; }`;
+  let chatRetryTimer = null;
 
   function isNotificationsPage() {
     return location.pathname === '/notifications' || location.pathname.startsWith('/notifications/');
@@ -56,6 +60,30 @@
     return null;
   }
 
+  function applyChatShadowStyle(hideChatRec) {
+    const host = document.querySelector('[data-testid="xchatEmbedRoute"]');
+    if (!host) return;
+    const root = host.shadowRoot;
+    if (!root) {
+      if (hideChatRec && !chatRetryTimer) {
+        chatRetryTimer = setTimeout(() => {
+          chatRetryTimer = null;
+          applyNotificationsFilter();
+        }, 100);
+      }
+      return;
+    }
+    const existing = root.getElementById(CHAT_STYLE_ID);
+    if (!hideChatRec) {
+      existing?.remove();
+    } else if (!existing) {
+      const style = document.createElement('style');
+      style.id = CHAT_STYLE_ID;
+      style.textContent = CHAT_HIDE_CSS;
+      root.appendChild(style);
+    }
+  }
+
   function applyChatRecommendedFilter(hideChatRec) {
     if (!isChatPage() && window.self === window.top) return;
     const root = document.querySelector('main[role="main"]') || document.body;
@@ -89,6 +117,7 @@
 
   function applyNotificationsFilter() {
     const notifSettings = st.state.settings.notifications || {};
+    applyChatShadowStyle(Boolean(notifSettings.hideChatRecommended));
     applyChatRecommendedFilter(Boolean(notifSettings.hideChatRecommended));
 
     if (!isNotificationsPage()) return;
