@@ -50,7 +50,9 @@
         const tweetText = (tw.querySelector('[data-testid="tweetText"]')?.innerText || '').toLowerCase();
         const nameText = (userNameEl.innerText || '').toLowerCase();
         const combined = `${tweetText} ${nameText} @${handle}`;
-        shouldFlag = keywords.some((kw) => combined.includes(kw));
+        if (keywords.some((kw) => combined.includes(kw))) {
+          shouldFlag = false;
+        }
       }
 
       if (shouldFlag) {
