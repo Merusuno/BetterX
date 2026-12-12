@@ -47,6 +47,32 @@
     }
   }
 
+  function extractNotificationBreakdown(json) {
+    const notifications = json?.globalObjects?.notifications;
+    if (!notifications || typeof notifications !== 'object') return;
+    const instructions = json?.timeline?.instructions || [];
+    let unreadIndex = null;
+    for (const inst of instructions) {
+      if (inst?.markEntriesUnreadGreaterThanSortIndex?.sortIndex) {
+        unreadIndex = String(inst.markEntriesUnreadGreaterThanSortIndex.sortIndex);
+      }
+    }
+    const counts = { like: 0, retweet: 0, reply: 0, follow: 0 };
+    for (const n of Object.values(notifications)) {
+      if (!n || typeof n !== 'object') continue;
+      if (unreadIndex && n.timestampMs && String(n.timestampMs) <= unreadIndex) continue;
+      const iconId = String(n.icon?.id || '').toLowerCase();
+      if (iconId.includes('heart') || iconId.includes('like')) counts.like++;
+      else if (iconId.includes('retweet')) counts.retweet++;
+      else if (iconId.includes('reply') || iconId.includes('mention')) counts.reply++;
+      else if (iconId.includes('person') || iconId.includes('follow')) counts.follow++;
+    }
+    const total = counts.like + counts.retweet + counts.reply + counts.follow;
+    if (total > 0) {
+      window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: counts }));
+    }
+  }
+
   function sniffJsonResponse(url, text) {
     if (!text || text.length < 20) return;
     if (url.includes('/account/multi/list.json')) {
@@ -67,6 +93,11 @@
         }
       } catch {}
       return;
+    }
+    if (url.includes('/notifications/all.json') || url.includes('NotificationsTimeline')) {
+      try {
+        extractNotificationBreakdown(JSON.parse(text));
+      } catch {}
     }
     if (url.includes('/i/api/graphql/') || url.includes('/i/api/2/')) {
       if (!text.includes('created_at')) return;
