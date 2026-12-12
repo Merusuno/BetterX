@@ -1,0 +1,203 @@
+(() => {
+  const cfg = window.__BetterXConfig;
+
+  const state = {
+    settings: cfg.createDefaultSettings(),
+    discoveryByAccount: {},
+    cachedAccounts: [],
+    cachedHomeTabs: [],
+    userCreatedAtMap: new Map(),
+    activeView: null,
+    activeTempAccount: null,
+    composerRefs: new Set(),
+    listeners: new Set(),
+  };
+
+  function isSettingsPage() {
+    return location.pathname === '/settings' || location.pathname.startsWith('/settings/');
+  }
+
+  function getUsername() {
+    const profileLink = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+    const href = profileLink?.getAttribute('href') || '';
+    const match = href.match(/^\/([^/?#]+)/);
+    return match ? match[1] : null;
+  }
+
+  function resolveHref(item) {
+    if (!item.href) return '#';
+    if (item.href.includes('{username}')) {
+      const user = getUsername();
+      if (!user) return '/home';
+      return item.href.replace('{username}', user);
+    }
+    return item.href;
+  }
+
+  function spaNavigate(href) {
+    if (!href || !href.startsWith('/')) return;
+    if (location.pathname + location.search === href) return;
+    history.pushState({}, '', href);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+
+  function syncTheme() {
+    if (!document.body || !document.documentElement) return;
+    const bg = getComputedStyle(document.body).backgroundColor;
+    let theme = 'lights-out';
+    if (bg === 'rgb(255, 255, 255)') theme = 'light';
+    else if (bg === 'rgb(21, 32, 43)') theme = 'dim';
+    if (document.documentElement.getAttribute('data-bx-theme') !== theme) {
+      document.documentElement.setAttribute('data-bx-theme', theme);
+    }
+  }
+
+  function applyRootAttributes() {
+    const root = document.documentElement;
+    if (!root) return;
+    const s = state.settings;
+
+    root.setAttribute('data-bx-page', isSettingsPage() ? 'settings' : 'other');
+    root.setAttribute('data-bx-right-mode', s.rightHiddenMode || 'default');
+
+    const preHideKeys = ['follow', 'calls', 'grok', 'money', 'history', 'premium'];
+    const sidebarSet = new Set(s.sidebarOrder);
+    for (const id of preHideKeys) {
+      const attr = `data-bx-nav-hide-${id}`;
+      const shouldHide = Boolean(s.hiddenNav[id]) || !sidebarSet.has(id);
+      if (shouldHide) root.setAttribute(attr, '1');
+      else root.removeAttribute(attr);
+    }
+
+    for (const item of cfg.RIGHT_ITEMS) {
+      if (s.right[item.key]) root.setAttribute(item.attr, '1');
+      else root.removeAttribute(item.attr);
+    }
+
+    for (const item of cfg.PROFILE_ITEMS) {
+      if (s.profile[item.key]) root.setAttribute(item.attr, '1');
+      else root.removeAttribute(item.attr);
+    }
+  }
+
+  function notifyChange() {
+    for (const fn of state.listeners) fn();
+  }
+
+  function onStateChange(fn) {
+    state.listeners.add(fn);
+  }
+
+  function saveSettings(next) {
+    state.settings = cfg.normalizeSettings(next);
+    applyRootAttributes();
+    notifyChange();
+    if (typeof chrome !== 'undefined' && chrome.storage?.sync) {
+      chrome.storage.sync.set({ [cfg.STORAGE_KEY]: state.settings });
+    }
+  }
+
+  function getAccountDiscovery() {
+    const user = getUsername() || '__default__';
+    if (!state.discoveryByAccount[user]) {
+      state.discoveryByAccount[user] = {
+        sidebarIds: [],
+        moreIds: [],
+        labels: {},
+        icons: {},
+      };
+    }
+    if (!state.discoveryByAccount[user].icons) state.discoveryByAccount[user].icons = {};
+    return state.discoveryByAccount[user];
+  }
+
+  function persistDiscovery() {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.set({ [cfg.DISCOVERY_KEY]: state.discoveryByAccount });
+    }
+  }
+
+  function persistAccountsCache() {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.set({ [cfg.ACCOUNTS_CACHE_KEY]: state.cachedAccounts });
+    }
+  }
+
+  function persistHomeTabsCache() {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.set({ [cfg.TABS_CACHE_KEY]: state.cachedHomeTabs });
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(message) {
+    let toast = document.getElementById('betterx-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'betterx-toast';
+      toast.className = 'bx-status-toast';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    toast.classList.add('is-visible');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1800);
+  }
+
+  function loadStorage() {
+    applyRootAttributes();
+    if (typeof chrome === 'undefined' || !chrome.storage) return;
+
+    chrome.storage.sync?.get(cfg.STORAGE_KEY, (result) => {
+      if (chrome.runtime?.lastError) return;
+      if (result?.[cfg.STORAGE_KEY] && typeof result[cfg.STORAGE_KEY] === 'object') {
+        state.settings = cfg.normalizeSettings(result[cfg.STORAGE_KEY]);
+        applyRootAttributes();
+        notifyChange();
+      }
+    });
+
+    chrome.storage.local?.get(
+      [cfg.DISCOVERY_KEY, cfg.ACCOUNTS_CACHE_KEY, cfg.TABS_CACHE_KEY],
+      (result) => {
+        if (chrome.runtime?.lastError) return;
+        if (result?.[cfg.DISCOVERY_KEY] && typeof result[cfg.DISCOVERY_KEY] === 'object') {
+          state.discoveryByAccount = result[cfg.DISCOVERY_KEY];
+        }
+        if (Array.isArray(result?.[cfg.ACCOUNTS_CACHE_KEY])) {
+          state.cachedAccounts = result[cfg.ACCOUNTS_CACHE_KEY];
+        }
+        if (Array.isArray(result?.[cfg.TABS_CACHE_KEY])) {
+          state.cachedHomeTabs = result[cfg.TABS_CACHE_KEY];
+        }
+        notifyChange();
+      }
+    );
+
+    chrome.storage.onChanged?.addListener((changes, areaName) => {
+      if (areaName === 'sync' && changes[cfg.STORAGE_KEY]?.newValue) {
+        state.settings = cfg.normalizeSettings(changes[cfg.STORAGE_KEY].newValue);
+        applyRootAttributes();
+        notifyChange();
+      }
+    });
+  }
+
+  window.__BetterXState = {
+    state,
+    isSettingsPage,
+    getUsername,
+    resolveHref,
+    spaNavigate,
+    syncTheme,
+    applyRootAttributes,
+    onStateChange,
+    saveSettings,
+    getAccountDiscovery,
+    persistDiscovery,
+    persistAccountsCache,
+    persistHomeTabsCache,
+    showToast,
+    loadStorage,
+  };
+})();
