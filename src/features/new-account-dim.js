@@ -1,9 +1,21 @@
 (() => {
   const st = window.__BetterXState;
 
+  function parseKeywords(raw) {
+    if (!raw || typeof raw !== 'string') return [];
+    return raw
+      .split(/[,、\n]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+  }
+
   function applyNewAccountDimming() {
-    const days = st.state.settings.newAccountDimDays || 0;
+    const s = st.state.settings;
+    const days = s.newAccountDimDays || 0;
+    const action = s.newAccountAction === 'hide' ? 'hide' : 'dim';
+    const keywords = parseKeywords(s.newAccountKeywords);
     const tweets = document.querySelectorAll('article[data-testid="tweet"]');
+
     if (days <= 0) {
       for (const tw of tweets) {
         if (tw.hasAttribute('data-bx-new-account')) tw.removeAttribute('data-bx-new-account');
@@ -26,12 +38,24 @@
         }
       }
       if (!handle) continue;
-      const createdAt = st.state.userCreatedAtMap.get(handle);
-      if (typeof createdAt !== 'number') continue;
+      const meta = st.state.userMetaMap.get(handle);
+      if (!meta || typeof meta.createdAt !== 'number') continue;
 
-      if (now - createdAt < thresholdMs) {
-        if (tw.getAttribute('data-bx-new-account') !== '1') {
-          tw.setAttribute('data-bx-new-account', '1');
+      let shouldFlag = now - meta.createdAt < thresholdMs;
+
+      if (shouldFlag && s.newAccountExcludeFollowing && meta.following) shouldFlag = false;
+      if (shouldFlag && s.newAccountExcludeFollowers && meta.followedBy) shouldFlag = false;
+
+      if (shouldFlag && keywords.length > 0) {
+        const tweetText = (tw.querySelector('[data-testid="tweetText"]')?.innerText || '').toLowerCase();
+        const nameText = (userNameEl.innerText || '').toLowerCase();
+        const combined = `${tweetText} ${nameText} @${handle}`;
+        shouldFlag = keywords.some((kw) => combined.includes(kw));
+      }
+
+      if (shouldFlag) {
+        if (tw.getAttribute('data-bx-new-account') !== action) {
+          tw.setAttribute('data-bx-new-account', action);
         }
       } else if (tw.hasAttribute('data-bx-new-account')) {
         tw.removeAttribute('data-bx-new-account');
@@ -39,12 +63,12 @@
     }
   }
 
-  window.addEventListener('bx:user-dates', (event) => {
+  window.addEventListener('bx:user-meta', (event) => {
     const map = event.detail;
     if (!map || typeof map !== 'object') return;
-    for (const [handle, ts] of Object.entries(map)) {
-      if (typeof ts === 'number' && !Number.isNaN(ts)) {
-        st.state.userCreatedAtMap.set(handle.toLowerCase(), ts);
+    for (const [handle, meta] of Object.entries(map)) {
+      if (meta && typeof meta.createdAt === 'number' && !Number.isNaN(meta.createdAt)) {
+        st.state.userMetaMap.set(handle.toLowerCase(), meta);
       }
     }
     if (st.state.settings.newAccountDimDays > 0) applyNewAccountDimming();

@@ -5,12 +5,10 @@
 
   const xhrUrls = new WeakMap();
 
-  function extractUserCreatedDates(obj, out, depth) {
+  function extractUserMeta(obj, out, depth) {
     if (!obj || typeof obj !== 'object' || depth > 18) return;
     if (Array.isArray(obj)) {
-      for (let i = 0; i < obj.length; i++) {
-        extractUserCreatedDates(obj[i], out, depth + 1);
-      }
+      for (let i = 0; i < obj.length; i++) extractUserMeta(obj[i], out, depth + 1);
       return;
     }
     const legacy = obj.legacy;
@@ -21,19 +19,31 @@
       typeof legacy.created_at === 'string'
     ) {
       const ts = Date.parse(legacy.created_at);
-      if (!Number.isNaN(ts)) out[legacy.screen_name.toLowerCase()] = ts;
+      if (!Number.isNaN(ts)) {
+        out[legacy.screen_name.toLowerCase()] = {
+          createdAt: ts,
+          following: Boolean(legacy.following),
+          followedBy: Boolean(legacy.followed_by),
+        };
+      }
     } else if (
       typeof obj.screen_name === 'string' &&
       typeof obj.created_at === 'string' &&
       !obj.full_text
     ) {
       const ts = Date.parse(obj.created_at);
-      if (!Number.isNaN(ts)) out[obj.screen_name.toLowerCase()] = ts;
+      if (!Number.isNaN(ts)) {
+        out[obj.screen_name.toLowerCase()] = {
+          createdAt: ts,
+          following: Boolean(obj.following),
+          followedBy: Boolean(obj.followed_by),
+        };
+      }
     }
     const keys = Object.keys(obj);
     for (let i = 0; i < keys.length; i++) {
       const v = obj[keys[i]];
-      if (v && typeof v === 'object') extractUserCreatedDates(v, out, depth + 1);
+      if (v && typeof v === 'object') extractUserMeta(v, out, depth + 1);
     }
   }
 
@@ -62,9 +72,9 @@
       if (!text.includes('created_at')) return;
       try {
         const out = {};
-        extractUserCreatedDates(JSON.parse(text), out, 0);
+        extractUserMeta(JSON.parse(text), out, 0);
         if (Object.keys(out).length > 0) {
-          window.dispatchEvent(new CustomEvent('bx:user-dates', { detail: out }));
+          window.dispatchEvent(new CustomEvent('bx:user-meta', { detail: out }));
         }
       } catch {}
     }

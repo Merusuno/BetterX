@@ -6,7 +6,7 @@
     discoveryByAccount: {},
     cachedAccounts: [],
     cachedHomeTabs: [],
-    userCreatedAtMap: new Map(),
+    userMetaMap: new Map(),
     activeView: null,
     activeTempAccount: null,
     composerRefs: new Set(),
