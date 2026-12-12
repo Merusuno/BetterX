@@ -43,11 +43,11 @@
   }
 
   function applyChatRecommendedFilter(hideChatRec) {
-    if (!isChatPage()) return;
+    if (!isChatPage() && window.self === window.top) return;
     const root = document.querySelector('main[role="main"]') || document.body;
     if (!root) return;
 
-    for (const el of root.querySelectorAll('h2, h3, span, div')) {
+    for (const el of root.querySelectorAll('h1, h2, h3, span, div, p')) {
       if (el.childElementCount > 0) continue;
       const txt = (el.innerText || '').trim();
       const lower = txt.toLowerCase();
@@ -55,12 +55,13 @@
         txt === 'おすすめ' ||
         txt === 'おすすめユーザー' ||
         lower === 'recommended' ||
-        lower === 'suggested'
+        lower === 'suggested' ||
+        lower === 'suggested users'
       ) {
-        const block =
+        let block =
           el.closest('section, aside, [data-testid*="recommend" i], [data-testid*="suggest" i]') ||
           el.parentElement?.parentElement;
-        if (!block || block === root) continue;
+        if (!block || block === root || block === document.body) continue;
         if (hideChatRec) {
           if (block.getAttribute('data-bx-chat-hidden') !== '1') {
             block.setAttribute('data-bx-chat-hidden', '1');

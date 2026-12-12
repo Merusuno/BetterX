@@ -4,7 +4,26 @@
   const ui = window.__BetterXUI;
 
   if (window.self !== window.top) {
-    features.dualTimeline.initEmbeddedMode();
+    if (location.hash.includes('bx-tab=')) {
+      features.dualTimeline.initEmbeddedMode();
+      return;
+    }
+    st.loadStorage();
+    const tickSubframe = () => {
+      features.notificationsFilter.applyNotificationsFilter();
+    };
+    const startSub = () => {
+      tickSubframe();
+      new MutationObserver(() => requestAnimationFrame(tickSubframe)).observe(
+        document.documentElement,
+        { childList: true, subtree: true }
+      );
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startSub, { once: true });
+    } else {
+      startSub();
+    }
     return;
   }
 
