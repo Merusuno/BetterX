@@ -145,8 +145,8 @@
     reloadBtn.className = 'bx-deck-reload';
     reloadBtn.appendChild(cfg.createUiIcon('reload'));
     reloadBtn.addEventListener('click', () => {
-      const iframe = pane.querySelector('iframe');
-      if (iframe) iframe.src = `${location.origin}/home#bx-tab=${st.state.settings.secondTimelineTabIndex ?? 1}`;
+      pane.remove();
+      ensureSecondTimelinePane();
     });
     bar.appendChild(reloadBtn);
 
