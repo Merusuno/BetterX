@@ -3,87 +3,307 @@
   const st = window.__BetterXState;
   let draftRestored = false;
   let navigatedToReturnPath = false;
+  let pendingMediaFiles = [];
 
   function closePopover() {
     const existing = document.getElementById('betterx-account-popover');
     if (existing) existing.remove();
   }
 
+  function fileToRecord(file) {
+    return new Promise((resolve) => {
+      if (!file || file.size > 4 * 1024 * 1024) {
+        resolve(null);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        resolve({
+          name: file.name || 'image.png',
+          type: file.type || 'image/png',
+          dataUrl: typeof reader.result === 'string' ? reader.result : '',
+        });
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function dataUrlToFile(rec) {
+    try {
+      const [header, base64] = rec.dataUrl.split(',');
+      const mime = rec.type || (header.match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new File([bytes], rec.name || 'upload.png', { type: mime });
+    } catch {
+      return null;
+    }
+  }
+
+  function captureFilesFromList(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList).slice(0, 4);
+    Promise.all(files.map(fileToRecord)).then((records) => {
+      const valid = records.filter((r) => r && r.dataUrl);
+      if (valid.length > 0) {
+        pendingMediaFiles = [...pendingMediaFiles, ...valid].slice(-4);
+      }
+    });
+  }
+
+  document.addEventListener(
+    'change',
+    (e) => {
+      const target = e.target;
+      if (target && target.tagName === 'INPUT' && target.type === 'file' && target.files?.length) {
+        captureFilesFromList(target.files);
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    'paste',
+    (e) => {
+      const files = e.clipboardData?.files;
+      if (files && files.length > 0 && document.activeElement?.closest('[data-testid="tweetTextarea_0"]')) {
+        captureFilesFromList(files);
+      }
+    },
+    true
+  );
+
+  function findComposerRoot(textareaEl) {
+    let el = textareaEl?.parentElement;
+    for (let d = 0; d < 25 && el; d++) {
+      if (el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true') return el;
+      if (el.querySelector('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]')) return el;
+      el = el.parentElement;
+    }
+    return textareaEl?.closest('[role="dialog"], [aria-modal="true"]') || document.body;
+  }
+
+  function detectQuoteUrl(composerRoot) {
+    if (!composerRoot) return null;
+    const quoteCard = composerRoot.querySelector('[data-testid="attachments"] a[href*="/status/"]');
+    if (quoteCard) {
+      const m = (quoteCard.getAttribute('href') || '').match(/^(\/[^/]+\/status\/\d+)/);
+      if (m) return `https://x.com${m[1]}`;
+    }
+    const dialogLinks = composerRoot.querySelectorAll('div[role="link"] a[href*="/status/"], a[href*="/status/"]');
+    for (const a of dialogLinks) {
+      if (a.closest('article[data-testid="tweet"]')) continue;
+      const m = (a.getAttribute('href') || '').match(/^(\/[^/]+\/status\/\d+)/);
+      if (m) return `https://x.com${m[1]}`;
+    }
+    return null;
+  }
+
+  function detectReplyRestriction(composerRoot) {
+    if (!composerRoot) return null;
+    for (const btn of composerRoot.querySelectorAll('button')) {
+      const txt = (btn.innerText || '').trim();
+      if (
+        txt.includes('返信できます') ||
+        txt.includes('フォローしている') ||
+        txt.includes('認証済みアカウント') ||
+        txt.includes('can reply') ||
+        txt.includes('Accounts you follow') ||
+        txt.includes('Verified accounts') ||
+        txt.includes('Only accounts you mention')
+      ) {
+        return txt;
+      }
+    }
+    return null;
+  }
+
+  function saveDraftPayload(payload) {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        chrome.storage.local.set({ [cfg.DRAFT_RESTORE_KEY]: payload });
+      }
+    } catch {}
+    try {
+      sessionStorage.setItem(
+        cfg.DRAFT_RESTORE_KEY,
+        JSON.stringify({ ...payload, media: [] })
+      );
+    } catch {}
+  }
+
+  function clearDraftPayload() {
+    pendingMediaFiles = [];
+    try {
+      sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
+    } catch {}
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        chrome.storage.local.remove(cfg.DRAFT_RESTORE_KEY);
+      }
+    } catch {}
+  }
+
+  function loadDraftPayload(callback) {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      chrome.storage.local.get(cfg.DRAFT_RESTORE_KEY, (res) => {
+        if (!chrome.runtime?.lastError && res?.[cfg.DRAFT_RESTORE_KEY]) {
+          callback(res[cfg.DRAFT_RESTORE_KEY]);
+          return;
+        }
+        try {
+          const raw = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY);
+          callback(raw ? JSON.parse(raw) : null);
+        } catch {
+          callback(null);
+        }
+      });
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY);
+      callback(raw ? JSON.parse(raw) : null);
+    } catch {
+      callback(null);
+    }
+  }
+
   function saveComposerDraft(textareaEl) {
     if (!textareaEl) return;
+    const composerRoot = findComposerRoot(textareaEl);
     const text = (textareaEl.innerText || '').trim();
-    const isReplyModal = Boolean(textareaEl.closest('[role="dialog"], [aria-modal="true"]'));
+    const isDialog = Boolean(textareaEl.closest('[role="dialog"], [aria-modal="true"]'));
     let returnPath = location.pathname + location.search;
 
-    if (isReplyModal) {
-      const dialog = textareaEl.closest('[role="dialog"], [aria-modal="true"]');
-      const statusLink = dialog?.querySelector('article a[href*="/status/"]');
+    const quoteUrl = detectQuoteUrl(composerRoot);
+    const replyRestriction = detectReplyRestriction(composerRoot);
+
+    if (isDialog && !quoteUrl) {
+      const statusLink = composerRoot?.querySelector('article a[href*="/status/"]');
       if (statusLink) {
-        const href = statusLink.getAttribute('href') || '';
-        const m = href.match(/^(\/[^/]+\/status\/\d+)/);
+        const m = (statusLink.getAttribute('href') || '').match(/^(\/[^/]+\/status\/\d+)/);
         if (m) returnPath = m[1];
       }
     }
 
+    const hasAttachments = Boolean(
+      composerRoot?.querySelector('[data-testid="attachments"] img, [data-testid="attachments"] video')
+    );
+
     const payload = {
       text,
       returnPath,
-      isReply: isReplyModal || /\/status\/\d+/.test(returnPath),
+      quoteUrl,
+      replyRestriction,
+      isReply: !quoteUrl && (isDialog || /\/status\/\d+/.test(returnPath)),
+      media: hasAttachments ? pendingMediaFiles.slice(0, 4) : [],
       ts: Date.now(),
     };
-    try {
-      sessionStorage.setItem(cfg.DRAFT_RESTORE_KEY, JSON.stringify(payload));
-    } catch {}
+    saveDraftPayload(payload);
   }
 
+  function restoreMediaFiles(composerRoot, mediaRecords) {
+    if (!mediaRecords || mediaRecords.length === 0) return;
+    const fileInput =
+      composerRoot?.querySelector('input[type="file"][data-testid="fileInput"]') ||
+      composerRoot?.querySelector('input[type="file"]');
+    if (!fileInput) return;
+
+    const dt = new DataTransfer();
+    for (const rec of mediaRecords) {
+      const file = dataUrlToFile(rec);
+      if (file) dt.items.add(file);
+    }
+    if (dt.files.length === 0) return;
+    fileInput.files = dt.files;
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function restoreReplyRestriction(composerRoot, targetLabel) {
+    if (!targetLabel) return;
+    const lower = targetLabel.toLowerCase();
+    if (lower.includes('everyone') || targetLabel.includes('全員')) return;
+
+    const btn = Array.from(composerRoot?.querySelectorAll('button') || []).find((b) => {
+      const t = (b.innerText || '').trim();
+      return t.includes('返信できます') || t.toLowerCase().includes('can reply');
+    });
+    if (!btn) return;
+    btn.click();
+
+    setTimeout(() => {
+      const items = document.querySelectorAll('#layers [role="menuitem"]');
+      for (const item of items) {
+        const txt = (item.innerText || '').trim();
+        if (txt && (txt.includes(targetLabel) || targetLabel.includes(txt))) {
+          item.click();
+          return;
+        }
+      }
+    }, 250);
+  }
+
+  let checkingRestore = false;
   function tryRestoreComposerDraft() {
-    if (draftRestored) return;
-    let payload = null;
-    try {
-      const raw = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY);
-      if (!raw) {
+    if (draftRestored || checkingRestore) return;
+    checkingRestore = true;
+
+    loadDraftPayload((payload) => {
+      checkingRestore = false;
+      if (!payload || Date.now() - (payload.ts || 0) > 60000) {
         draftRestored = true;
+        if (payload) clearDraftPayload();
         return;
       }
-      payload = JSON.parse(raw);
-    } catch {
-      draftRestored = true;
-      return;
-    }
 
-    if (!payload || Date.now() - (payload.ts || 0) > 60000) {
-      draftRestored = true;
-      try {
-        sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
-      } catch {}
-      return;
-    }
-
-    const wantPath = payload.returnPath || '/home';
-    const currentPath = location.pathname + location.search;
-
-    if (payload.isReply && wantPath !== '/home' && !currentPath.startsWith(wantPath)) {
-      if (!navigatedToReturnPath) {
-        navigatedToReturnPath = true;
-        st.spaNavigate(wantPath);
+      if (payload.quoteUrl) {
+        const intentPath = `/intent/post?url=${encodeURIComponent(payload.quoteUrl)}${
+          payload.text ? `&text=${encodeURIComponent(payload.text)}` : ''
+        }`;
+        if (!location.pathname.startsWith('/intent/post') && !location.pathname.startsWith('/compose/post')) {
+          if (!navigatedToReturnPath) {
+            navigatedToReturnPath = true;
+            st.spaNavigate(intentPath);
+          }
+          return;
+        }
+      } else if (payload.isReply) {
+        const wantPath = payload.returnPath || '/home';
+        const currentPath = location.pathname + location.search;
+        if (wantPath !== '/home' && !currentPath.startsWith(wantPath)) {
+          if (!navigatedToReturnPath) {
+            navigatedToReturnPath = true;
+            st.spaNavigate(wantPath);
+          }
+          return;
+        }
       }
-      return;
-    }
 
-    const ta = document.querySelector('[data-testid="tweetTextarea_0"]');
-    if (!ta) return;
+      const ta = document.querySelector('[data-testid="tweetTextarea_0"]');
+      if (!ta) return;
 
-    draftRestored = true;
-    try {
-      sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
-    } catch {}
+      draftRestored = true;
+      clearDraftPayload();
 
-    if (payload.text) {
-      ta.focus();
-      const dt = new DataTransfer();
-      dt.setData('text/plain', payload.text);
-      ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-    }
+      const composerRoot = findComposerRoot(ta);
+
+      if (payload.text && !payload.quoteUrl) {
+        ta.focus();
+        const dt = new DataTransfer();
+        dt.setData('text/plain', payload.text);
+        ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      }
+
+      if (payload.media && payload.media.length > 0) {
+        setTimeout(() => restoreMediaFiles(composerRoot, payload.media), 300);
+      }
+
+      if (payload.replyRestriction) {
+        setTimeout(() => restoreReplyRestriction(composerRoot, payload.replyRestriction), 450);
+      }
+    });
   }
 
   function triggerSafeNativeSwitch(targetHandle, textareaEl) {
