@@ -2,6 +2,7 @@
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
   let draftRestored = false;
+  let navigatedToReturnPath = false;
 
   function closePopover() {
     const existing = document.getElementById('betterx-account-popover');
@@ -11,24 +12,64 @@
   function saveComposerDraft(textareaEl) {
     if (!textareaEl) return;
     const text = (textareaEl.innerText || '').trim();
-    if (!text) return;
+    const isReplyModal = Boolean(textareaEl.closest('[role="dialog"], [aria-modal="true"]'));
+    let returnPath = location.pathname + location.search;
+
+    if (isReplyModal) {
+      const dialog = textareaEl.closest('[role="dialog"], [aria-modal="true"]');
+      const statusLink = dialog?.querySelector('article a[href*="/status/"]');
+      if (statusLink) {
+        const href = statusLink.getAttribute('href') || '';
+        const m = href.match(/^(\/[^/]+\/status\/\d+)/);
+        if (m) returnPath = m[1];
+      }
+    }
+
+    const payload = {
+      text,
+      returnPath,
+      isReply: isReplyModal || /\/status\/\d+/.test(returnPath),
+      ts: Date.now(),
+    };
     try {
-      sessionStorage.setItem(cfg.DRAFT_RESTORE_KEY, text);
+      sessionStorage.setItem(cfg.DRAFT_RESTORE_KEY, JSON.stringify(payload));
     } catch {}
   }
 
   function tryRestoreComposerDraft() {
     if (draftRestored) return;
-    let draft = '';
+    let payload = null;
     try {
-      draft = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY) || '';
+      const raw = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY);
+      if (!raw) {
+        draftRestored = true;
+        return;
+      }
+      payload = JSON.parse(raw);
     } catch {
-      return;
-    }
-    if (!draft) {
       draftRestored = true;
       return;
     }
+
+    if (!payload || Date.now() - (payload.ts || 0) > 60000) {
+      draftRestored = true;
+      try {
+        sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
+      } catch {}
+      return;
+    }
+
+    const wantPath = payload.returnPath || '/home';
+    const currentPath = location.pathname + location.search;
+
+    if (payload.isReply && wantPath !== '/home' && !currentPath.startsWith(wantPath)) {
+      if (!navigatedToReturnPath) {
+        navigatedToReturnPath = true;
+        st.spaNavigate(wantPath);
+      }
+      return;
+    }
+
     const ta = document.querySelector('[data-testid="tweetTextarea_0"]');
     if (!ta) return;
 
@@ -37,10 +78,12 @@
       sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
     } catch {}
 
-    ta.focus();
-    const dt = new DataTransfer();
-    dt.setData('text/plain', draft);
-    ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    if (payload.text) {
+      ta.focus();
+      const dt = new DataTransfer();
+      dt.setData('text/plain', payload.text);
+      ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }
   }
 
   function triggerSafeNativeSwitch(targetHandle, textareaEl) {
