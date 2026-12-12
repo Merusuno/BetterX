@@ -80,7 +80,7 @@
     bubble.type = 'button';
     bubble.className = 'bx-notif-bubble';
     bubble.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
-    bubble.style.left = `${Math.round(rect.right + 10)}px`;
+    bubble.style.left = `${Math.round(rect.right + 14)}px`;
 
     applyAccent(bubble, anchor);
 
