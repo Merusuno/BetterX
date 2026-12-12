@@ -22,10 +22,14 @@
     return { viewBox, paths };
   }
 
-  function buildNavIconElement(id, className) {
+  function getLiveIcon(id) {
     const disc = st.getAccountDiscovery();
     const sharedIcons = st.state.discoveryByAccount.__shared__?.icons || {};
-    const cached = disc.icons?.[id] || sharedIcons[id];
+    return disc.icons?.[id] || sharedIcons[id] || null;
+  }
+
+  function buildNavIconElement(id, className) {
+    const cached = getLiveIcon(id);
     if (cached && Array.isArray(cached.paths) && cached.paths.length > 0) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', cached.viewBox || '0 0 24 24');
@@ -105,7 +109,7 @@
     a.setAttribute('data-bx-custom-nav', item.id);
     a.setAttribute('data-bx-tpl-cls', templateLink.className);
     a.setAttribute('data-bx-tpl-compact', templateLink.querySelector('span') ? '0' : '1');
-    a.setAttribute('data-bx-icon-live', disc.icons?.[item.id] ? '1' : '0');
+    a.setAttribute('data-bx-icon-live', getLiveIcon(item.id) ? '1' : '0');
     a.setAttribute('href', href);
     a.setAttribute('aria-label', labelText);
     if (isNavHrefActive(href)) a.setAttribute('data-bx-nav-active', '1');
@@ -304,7 +308,7 @@
         (customEl.getAttribute('data-bx-tpl-compact') !== tplCompact ||
           customEl.getAttribute('data-bx-tpl-cls') !== tplCls);
       const needsLiveIconUpgrade =
-        customEl.getAttribute('data-bx-icon-live') !== '1' && Boolean(disc.icons?.[id]);
+        customEl.getAttribute('data-bx-icon-live') !== '1' && Boolean(getLiveIcon(id));
 
       if (!shouldExist || layoutChanged) {
         customEl.remove();
@@ -344,8 +348,14 @@
     }
 
     if (moreBtn) {
-      if (countVisibleMoreItems(nativeById) === 0) moreBtn.setAttribute('data-bx-hidden', '1');
-      else moreBtn.removeAttribute('data-bx-hidden');
+      const hasMissingMoreIcon = s.sidebarOrder.some(
+        (id) => cfg.NAV_ITEM_MAP[id]?.defaultZone === 'more' && !getLiveIcon(id)
+      );
+      if (countVisibleMoreItems(nativeById) === 0 && !hasMissingMoreIcon) {
+        moreBtn.setAttribute('data-bx-hidden', '1');
+      } else {
+        moreBtn.removeAttribute('data-bx-hidden');
+      }
     }
   }
 
@@ -417,15 +427,7 @@
       }
       if (discChanged) {
         st.persistDiscovery();
-        for (const id of currentMoreIds) {
-          const customNav = document.querySelector(`a[data-bx-custom-nav="${id}"]`);
-          if (customNav && disc.icons?.[id]) {
-            const oldSvg = customNav.querySelector('svg');
-            if (oldSvg) {
-              oldSvg.replaceWith(buildNavIconElement(id, oldSvg.getAttribute('class') || ''));
-            }
-          }
-        }
+        applyNavLayout();
       }
 
       for (const [id, el] of nativeById.entries()) {
