@@ -49,12 +49,12 @@
 
     if (location.pathname !== lastPathname) {
       lastPathname = location.pathname;
-      document.documentElement?.setAttribute('data-bx-page', st.isSettingsPage() ? 'settings' : 'other');
       if (st.state.activeView && !ui.settings.parseViewFromHash()) {
         ui.settings.closePanel(false);
       }
     }
 
+    st.syncPageKind();
     st.syncTheme();
     applyAll();
     ui.settings.ensureSettingsTab();

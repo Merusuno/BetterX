@@ -17,6 +17,26 @@
     return location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   }
 
+  function getPageKind() {
+    if (isSettingsPage()) return 'settings';
+    if (/^\/(compose\/articles|i\/chat|messages)(\/|$)/.test(location.pathname)) return 'multi';
+    const main = document.querySelector('main[role="main"]');
+    if (
+      main &&
+      !main.querySelector('[data-testid="primaryColumn"]') &&
+      main.querySelectorAll('section').length >= 2
+    ) {
+      return 'multi';
+    }
+    return 'other';
+  }
+
+  function syncPageKind() {
+    const root = document.documentElement;
+    const kind = getPageKind();
+    if (root && root.getAttribute('data-bx-page') !== kind) root.setAttribute('data-bx-page', kind);
+  }
+
   function getUsername() {
     const profileLink = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
     const href = profileLink?.getAttribute('href') || '';
@@ -57,7 +77,7 @@
     if (!root) return;
     const s = state.settings;
 
-    root.setAttribute('data-bx-page', isSettingsPage() ? 'settings' : 'other');
+    syncPageKind();
     root.setAttribute('data-bx-right-mode', s.rightHiddenMode || 'default');
 
     const preHideKeys = ['follow', 'calls', 'grok', 'money', 'history', 'premium'];
@@ -201,6 +221,7 @@
     spaNavigate,
     syncTheme,
     applyRootAttributes,
+    syncPageKind,
     onStateChange,
     saveSettings,
     getAccountDiscovery,
