@@ -39,7 +39,8 @@
       svg.appendChild(g);
       return svg;
     }
-    return cfg.createUiIcon('dot', className);
+    const item = cfg.NAV_ITEM_MAP[id];
+    return cfg.createUiIcon(item?.fallbackIcon || 'dot', className);
   }
 
   function getItemDisplayLabel(id) {
@@ -380,7 +381,18 @@
           discChanged = true;
         }
       }
-      if (discChanged) st.persistDiscovery();
+      if (discChanged) {
+        st.persistDiscovery();
+        for (const id of currentMoreIds) {
+          const customNav = document.querySelector(`a[data-bx-custom-nav="${id}"]`);
+          if (customNav && disc.icons?.[id]) {
+            const oldSvg = customNav.querySelector('svg');
+            if (oldSvg) {
+              oldSvg.replaceWith(buildNavIconElement(id, oldSvg.getAttribute('class') || ''));
+            }
+          }
+        }
+      }
 
       for (const [id, el] of nativeById.entries()) {
         const inMore = moreIndexMap.has(id);

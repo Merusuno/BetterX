@@ -166,15 +166,7 @@
     title.textContent = titleText;
     heading.appendChild(title);
 
-    const visibleCount = itemIds.filter(
-      (id) => !st.state.settings.hiddenNav[id] || cfg.NAV_ITEM_MAP[id]?.lockedVisible
-    ).length;
-    const count = document.createElement('span');
-    count.className = 'bx-editor-section-count';
-    count.textContent = cfg.t('visibleCount', visibleCount, itemIds.length);
-
     header.appendChild(heading);
-    header.appendChild(count);
     section.appendChild(header);
 
     const dropzone = document.createElement('div');
