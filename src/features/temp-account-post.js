@@ -3,77 +3,12 @@
   const st = window.__BetterXState;
   let draftRestored = false;
   let navigatedToReturnPath = false;
-  let pendingMediaFiles = [];
+  let switching = false;
 
   function closePopover() {
     const existing = document.getElementById('betterx-account-popover');
     if (existing) existing.remove();
   }
-
-  function fileToRecord(file) {
-    return new Promise((resolve) => {
-      if (!file || file.size > 4 * 1024 * 1024) {
-        resolve(null);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        resolve({
-          name: file.name || 'image.png',
-          type: file.type || 'image/png',
-          dataUrl: typeof reader.result === 'string' ? reader.result : '',
-        });
-      };
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function dataUrlToFile(rec) {
-    try {
-      const [header, base64] = rec.dataUrl.split(',');
-      const mime = rec.type || (header.match(/:(.*?);/) || [])[1] || 'application/octet-stream';
-      const bin = atob(base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new File([bytes], rec.name || 'upload.png', { type: mime });
-    } catch {
-      return null;
-    }
-  }
-
-  function captureFilesFromList(fileList) {
-    if (!fileList || fileList.length === 0) return;
-    const files = Array.from(fileList).slice(0, 4);
-    Promise.all(files.map(fileToRecord)).then((records) => {
-      const valid = records.filter((r) => r && r.dataUrl);
-      if (valid.length > 0) {
-        pendingMediaFiles = [...pendingMediaFiles, ...valid].slice(-4);
-      }
-    });
-  }
-
-  document.addEventListener(
-    'change',
-    (e) => {
-      const target = e.target;
-      if (target && target.tagName === 'INPUT' && target.type === 'file' && target.files?.length) {
-        captureFilesFromList(target.files);
-      }
-    },
-    true
-  );
-
-  document.addEventListener(
-    'paste',
-    (e) => {
-      const files = e.clipboardData?.files;
-      if (files && files.length > 0 && document.activeElement?.closest('[data-testid="tweetTextarea_0"]')) {
-        captureFilesFromList(files);
-      }
-    },
-    true
-  );
 
   function findComposerRoot(textareaEl) {
     let el = textareaEl?.parentElement;
@@ -110,13 +45,12 @@
     try {
       sessionStorage.setItem(
         cfg.DRAFT_RESTORE_KEY,
-        JSON.stringify({ ...payload, media: [] })
+        JSON.stringify(payload)
       );
     } catch {}
   }
 
   function clearDraftPayload() {
-    pendingMediaFiles = [];
     try {
       sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
     } catch {}
@@ -151,7 +85,7 @@
     }
   }
 
-  function saveComposerDraft(textareaEl) {
+  async function saveComposerDraft(textareaEl) {
     if (!textareaEl) return;
     const composerRoot = findComposerRoot(textareaEl);
     const text = (textareaEl.innerText || '').trim();
@@ -169,9 +103,7 @@
       }
     }
 
-    const hasAttachments = Boolean(
-      composerRoot?.querySelector('[data-testid="attachments"] img, [data-testid="attachments"] video')
-    );
+    await window.__BetterXFeatures.composerMedia.save(composerRoot);
 
     const payload = {
       text,
@@ -179,27 +111,33 @@
       quoteUrl,
       extras,
       isReply: !quoteUrl && (isDialog || /\/status\/\d+/.test(returnPath)),
-      media: hasAttachments ? pendingMediaFiles.slice(0, 4) : [],
       ts: Date.now(),
     };
     saveDraftPayload(payload);
   }
 
-  function restoreMediaFiles(composerRoot, mediaRecords) {
-    if (!mediaRecords || mediaRecords.length === 0) return;
-    const fileInput =
-      composerRoot?.querySelector('input[type="file"][data-testid="fileInput"]') ||
-      composerRoot?.querySelector('input[type="file"]');
-    if (!fileInput) return;
+  async function applyDraft(payload, ta) {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const getRoot = () => {
+      const current = document.querySelector('[data-testid="tweetTextarea_0"]');
+      return current ? findComposerRoot(current) : document.body;
+    };
 
-    const dt = new DataTransfer();
-    for (const rec of mediaRecords) {
-      const file = dataUrlToFile(rec);
-      if (file) dt.items.add(file);
+    if (payload.text && !payload.quoteUrl) {
+      ta.focus();
+      const dt = new DataTransfer();
+      dt.setData('text/plain', payload.text);
+      ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
     }
-    if (dt.files.length === 0) return;
-    fileInput.files = dt.files;
-    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(300);
+
+    const { composerMedia, composerExtras } = window.__BetterXFeatures;
+    const draftMedia = await composerMedia.take();
+    if (draftMedia?.files.length > 0) await composerMedia.restoreFiles(getRoot, draftMedia.files);
+    await composerExtras.restore(getRoot, payload.extras);
+    if (draftMedia?.pollFiles.length > 0) {
+      await composerMedia.restorePollFiles(getRoot, draftMedia.pollFiles);
+    }
   }
 
   let checkingRestore = false;
@@ -211,7 +149,10 @@
       checkingRestore = false;
       if (!payload || Date.now() - (payload.ts || 0) > 60000) {
         draftRestored = true;
-        if (payload) clearDraftPayload();
+        if (payload) {
+          clearDraftPayload();
+          window.__BetterXFeatures.composerMedia.take();
+        }
         return;
       }
 
@@ -243,34 +184,21 @@
 
       draftRestored = true;
       clearDraftPayload();
-
-      const composerRoot = findComposerRoot(ta);
-
-      if (payload.text && !payload.quoteUrl) {
-        ta.focus();
-        const dt = new DataTransfer();
-        dt.setData('text/plain', payload.text);
-        ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-      }
-
-      if (payload.media && payload.media.length > 0) {
-        setTimeout(() => restoreMediaFiles(composerRoot, payload.media), 300);
-      }
-
-      const getRoot = () => {
-        const current = document.querySelector('[data-testid="tweetTextarea_0"]');
-        return current ? findComposerRoot(current) : document.body;
-      };
-      setTimeout(() => window.__BetterXFeatures.composerExtras.restore(getRoot, payload.extras), 450);
+      applyDraft(payload, ta);
     });
   }
 
-  function triggerSafeNativeSwitch(targetHandle, textareaEl) {
+  async function triggerSafeNativeSwitch(targetHandle, textareaEl) {
     closePopover();
     const currentUser = (st.getUsername() || '').toLowerCase();
-    if (currentUser === targetHandle.toLowerCase()) return;
+    if (switching || currentUser === targetHandle.toLowerCase()) return;
 
-    saveComposerDraft(textareaEl);
+    switching = true;
+    try {
+      await saveComposerDraft(textareaEl);
+    } finally {
+      switching = false;
+    }
 
     const switcherBtn = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
     if (!switcherBtn) return;
