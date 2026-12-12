@@ -3,19 +3,9 @@
   const STORE = 'drafts';
   const MAX_RECENT = 12;
 
+  const { waitFor } = window.__BetterXState;
+
   let recentFiles = [];
-
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  async function waitFor(fn, timeout) {
-    const end = Date.now() + timeout;
-    for (;;) {
-      const found = fn();
-      if (found) return found;
-      if (Date.now() > end) return null;
-      await sleep(80);
-    }
-  }
 
   function rememberFiles(list) {
     const files = Array.from(list || []).filter((f) => /^(image|video)\//.test(f.type));

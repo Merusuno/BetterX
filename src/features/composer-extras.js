@@ -13,17 +13,7 @@
 
   let lastSchedule = null;
 
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-  async function waitFor(fn, timeout = 4000) {
-    const end = Date.now() + timeout;
-    for (;;) {
-      const found = fn();
-      if (found) return found;
-      if (Date.now() > end) return null;
-      await sleep(60);
-    }
-  }
+  const { sleep, waitFor } = window.__BetterXState;
 
   function hasIcon(el, prefix) {
     return Array.from(el.querySelectorAll('svg path')).some((p) =>

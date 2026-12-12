@@ -11,7 +11,7 @@
     }
   }
 
-  function moveNavItem(itemId, targetZone, targetIndex, onRerender) {
+  function moveNavItem(itemId, targetZone, targetIndex) {
     if (!cfg.NAV_ITEM_MAP[itemId]) return;
     const s = st.state.settings;
     const nextSidebar = s.sidebarOrder.filter((id) => id !== itemId);
@@ -26,10 +26,9 @@
       sidebarOrder: nextSidebar,
       moreOrder: nextMore,
     });
-    onRerender();
   }
 
-  function buildEditorItemRow(itemId, zone, panel, onRerender) {
+  function buildEditorItemRow(itemId, zone, panel) {
     const sidebarFeature = window.__BetterXFeatures.sidebar;
     const item = cfg.NAV_ITEM_MAP[itemId];
     const s = st.state.settings;
@@ -94,7 +93,6 @@
             [itemId]: !isHidden,
           },
         });
-        onRerender();
       });
     }
     row.appendChild(eyeBtn);
@@ -141,13 +139,13 @@
       const insertIdx = targetIdx === -1 ? listWithoutDragged.length : targetIdx + (isAfter ? 1 : 0);
 
       clearDropIndicators(panel);
-      moveNavItem(dragState.itemId, zone, insertIdx, onRerender);
+      moveNavItem(dragState.itemId, zone, insertIdx);
     });
 
     return row;
   }
 
-  function buildEditorSection(zone, titleText, iconKey, allItemIds, panel, onRerender) {
+  function buildEditorSection(zone, titleText, iconKey, allItemIds, panel) {
     const sidebarFeature = window.__BetterXFeatures.sidebar;
     const itemIds = allItemIds.filter((id) => sidebarFeature.isItemAvailableForCurrentAccount(id));
 
@@ -180,7 +178,7 @@
       dropzone.appendChild(hint);
     } else {
       for (const id of itemIds) {
-        dropzone.appendChild(buildEditorItemRow(id, zone, panel, onRerender));
+        dropzone.appendChild(buildEditorItemRow(id, zone, panel));
       }
     }
 
@@ -202,7 +200,7 @@
       e.preventDefault();
       clearDropIndicators(panel);
       const list = zone === 'sidebar' ? st.state.settings.sidebarOrder : st.state.settings.moreOrder;
-      moveNavItem(dragState.itemId, zone, list.length, onRerender);
+      moveNavItem(dragState.itemId, zone, list.length);
     });
 
     section.appendChild(dropzone);

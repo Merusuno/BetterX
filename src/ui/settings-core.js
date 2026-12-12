@@ -188,7 +188,6 @@
             hiddenNav: def.hiddenNav,
             useBirdLogo: def.useBirdLogo,
           });
-          rerenderIfOpen();
           st.showToast(cfg.t('sidebarResetToast'));
         },
       })
@@ -214,10 +213,10 @@
     frag.appendChild(logoSec);
 
     frag.appendChild(
-      editor.buildEditorSection('sidebar', cfg.t('sectionSidebar'), 'sidebar_customize', s.sidebarOrder, panel, rerenderIfOpen)
+      editor.buildEditorSection('sidebar', cfg.t('sectionSidebar'), 'sidebar_customize', s.sidebarOrder, panel)
     );
     frag.appendChild(
-      editor.buildEditorSection('more', cfg.t('sectionMore'), 'more', s.moreOrder, panel, rerenderIfOpen)
+      editor.buildEditorSection('more', cfg.t('sectionMore'), 'more', s.moreOrder, panel)
     );
 
     return frag;
@@ -245,7 +244,6 @@
             newAccountExcludeFollowers: def.newAccountExcludeFollowers,
             newAccountKeywords: def.newAccountKeywords,
           });
-          rerenderIfOpen();
           st.showToast(cfg.t('rightResetToast'));
         },
       })
@@ -311,11 +309,9 @@
         const val = Math.max(1, parseInt(dayInput.value, 10) || 14);
         dayInput.value = String(val);
         st.saveSettings({ ...st.state.settings, newAccountDimDays: val });
-        rerenderIfOpen();
       } else {
         customWrap.style.display = 'none';
         st.saveSettings({ ...st.state.settings, newAccountDimDays: parseInt(select.value, 10) || 0 });
-        rerenderIfOpen();
       }
     });
 
@@ -391,7 +387,6 @@
             ...st.state.settings,
             right: { ...st.state.settings.right, [item.key]: checked },
           });
-          if (item.key === 'hideRightSidebarAll') rerenderIfOpen();
         })
       );
     }
@@ -434,7 +429,6 @@
               ? { ...st.state.settings.right, hideRightSidebarAll: true }
               : st.state.settings.right,
         });
-        rerenderIfOpen();
       });
 
       const circle = document.createElement('span');
@@ -504,7 +498,6 @@
         onReset: () => {
           const def = cfg.createDefaultSettings();
           st.saveSettings({ ...st.state.settings, notifications: def.notifications });
-          rerenderIfOpen();
           st.showToast(cfg.t('notifResetToast'));
         },
       })
@@ -548,7 +541,6 @@
             profile: def.profile,
             composerAccountSwitcher: def.composerAccountSwitcher,
           });
-          rerenderIfOpen();
           st.showToast(cfg.t('profileResetToast'));
         },
       })

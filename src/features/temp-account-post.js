@@ -147,7 +147,6 @@
   }
 
   async function applyDraft(payload, ta) {
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const getRoot = () => {
       const current = findComposerTextarea();
       return current ? findComposerRoot(current) : document.body;
@@ -159,7 +158,7 @@
       dt.setData('text/plain', payload.text);
       ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
     }
-    await sleep(300);
+    await st.sleep(300);
 
     const { composerMedia, composerExtras } = window.__BetterXFeatures;
     const draftMedia = await composerMedia.take();
