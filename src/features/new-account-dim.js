@@ -25,6 +25,7 @@
 
     const thresholdMs = days * 86400000;
     const now = Date.now();
+    const ownHandle = st.getUsername()?.toLowerCase();
 
     for (const tw of tweets) {
       const userNameEl = tw.querySelector('[data-testid="User-Name"]');
@@ -41,7 +42,7 @@
       const meta = st.state.userMetaMap.get(handle);
       if (!meta || typeof meta.createdAt !== 'number') continue;
 
-      let shouldFlag = now - meta.createdAt < thresholdMs;
+      let shouldFlag = handle !== ownHandle && now - meta.createdAt < thresholdMs;
 
       if (shouldFlag && s.newAccountExcludeFollowing && meta.following) shouldFlag = false;
       if (shouldFlag && s.newAccountExcludeFollowers && meta.followedBy) shouldFlag = false;
