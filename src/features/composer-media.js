@@ -22,6 +22,14 @@
   document.addEventListener('paste', (e) => rememberFiles(e.clipboardData?.files), true);
   document.addEventListener('drop', (e) => rememberFiles(e.dataTransfer?.files), true);
 
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (e.target?.closest?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]')) recentFiles = [];
+    },
+    true
+  );
+
   function withStore(mode, run) {
     return new Promise((resolve, reject) => {
       const open = indexedDB.open(DB_NAME, 1);
@@ -129,8 +137,10 @@
         const blob = await fetchBlob(url);
         if (isStill) failed.push('media');
         if (blob) draft.files.push(toFile(blob, i));
-        else if (isVideo && spareVideos.length > 0) draft.files.push(spareVideos.pop());
-        else if (!failed.includes('media')) failed.push('media');
+        else if (isVideo && !url.startsWith('https:') && spareVideos.length > 0) {
+          draft.files.push(spareVideos.pop());
+          failed.push('mediaGuess');
+        } else if (!failed.includes('media')) failed.push('media');
       }
     }
 
