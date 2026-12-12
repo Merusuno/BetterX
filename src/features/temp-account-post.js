@@ -103,14 +103,13 @@
       }
     }
 
-    await window.__BetterXFeatures.composerMedia.save(composerRoot);
-
     const payload = {
       text,
       returnPath,
       quoteUrl,
       extras,
       isReply: !quoteUrl && (isDialog || /\/status\/\d+/.test(returnPath)),
+      mediaFailed: await window.__BetterXFeatures.composerMedia.save(composerRoot),
       ts: Date.now(),
     };
     saveDraftPayload(payload);
@@ -133,10 +132,23 @@
 
     const { composerMedia, composerExtras } = window.__BetterXFeatures;
     const draftMedia = await composerMedia.take();
-    if (draftMedia?.files.length > 0) await composerMedia.restoreFiles(getRoot, draftMedia.files);
-    await composerExtras.restore(getRoot, payload.extras);
-    if (draftMedia?.pollFiles.length > 0) {
-      await composerMedia.restorePollFiles(getRoot, draftMedia.pollFiles);
+    const failed = [...(payload.mediaFailed || [])];
+    if (draftMedia?.files.length > 0 && !(await composerMedia.restoreFiles(getRoot, draftMedia.files))) {
+      failed.push('media');
+    }
+    failed.push(...(await composerExtras.restore(getRoot, payload.extras)));
+    if (
+      draftMedia?.pollFiles.length > 0 &&
+      !(await composerMedia.restorePollFiles(getRoot, draftMedia.pollFiles))
+    ) {
+      failed.push('pollMedia');
+    }
+
+    if (failed.length > 0) {
+      const names = Array.from(new Set(failed))
+        .map((key) => cfg.t(`draftPart_${key}`))
+        .join(cfg.getLang() === 'ja' ? '・' : ', ');
+      st.showToast(cfg.t('draftPartialToast', names), 7000);
     }
   }
 

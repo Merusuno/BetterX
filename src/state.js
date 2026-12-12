@@ -130,7 +130,7 @@
   }
 
   let toastTimer = null;
-  function showToast(message) {
+  function showToast(message, duration = 1800) {
     let toast = document.getElementById('betterx-toast');
     if (!toast) {
       toast = document.createElement('div');
@@ -141,7 +141,7 @@
     toast.textContent = message;
     toast.classList.add('is-visible');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1800);
+    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), duration);
   }
 
   function loadStorage() {
