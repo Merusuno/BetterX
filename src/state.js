@@ -19,7 +19,8 @@
 
   function getPageKind() {
     if (isSettingsPage()) return 'settings';
-    if (/^\/(compose\/articles|i\/chat|messages)(\/|$)/.test(location.pathname)) return 'multi';
+    if (/^\/compose\/articles(\/|$)/.test(location.pathname)) return 'articles';
+    if (/^\/(i\/chat|messages)(\/|$)/.test(location.pathname)) return 'multi';
     const main = document.querySelector('main[role="main"]');
     if (
       main &&
