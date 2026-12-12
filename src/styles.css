@@ -545,8 +545,8 @@ html[data-bx-theme="light"] {
   background-color: var(--bx-bg-hover);
 }
 
-.bx-settings-tab-wrap.is-active .bx-settings-tab {
-  background-color: var(--bx-bg-active);
+.bx-settings-tab-wrap.is-active > * {
+  background-color: var(--bx-bg-active) !important;
   font-weight: 500;
 }
 
@@ -970,11 +970,13 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
 }
 
 .bx-setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
   gap: 16px;
-  padding: 12px 16px;
+  padding: 12px 16px !important;
+  box-sizing: border-box;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }

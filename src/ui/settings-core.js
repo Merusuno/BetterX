@@ -74,7 +74,7 @@
 
   function buildToggleRow(labelText, descText, checked, dataAttrName, dataAttrVal, onChange) {
     const row = document.createElement('label');
-    row.className = 'css-g5y9jx r-1loqt21 bx-setting-row';
+    row.className = 'bx-setting-row';
 
     const textWrap = document.createElement('div');
     textWrap.className = 'bx-setting-text';
@@ -90,25 +90,24 @@
     textWrap.appendChild(labelEl);
     textWrap.appendChild(descEl);
 
-    const nativeWrap = document.createElement('div');
-    nativeWrap.className = 'css-g5y9jx r-lrvibr bx-checkbox';
+    const boxWrap = document.createElement('span');
+    boxWrap.className = 'bx-checkbox';
 
     const input = document.createElement('input');
     input.type = 'checkbox';
-    input.className = 'r-1p0dtai r-1pi2tsx r-1d2f490 r-crgep1 r-orgf3d r-t60dpp r-u8s1d r-zchlnj r-ipm5af r-13qz1uu r-1ei5mc7';
     input.checked = Boolean(checked);
     if (dataAttrName) input.setAttribute(dataAttrName, dataAttrVal);
     input.addEventListener('change', () => onChange(input.checked));
 
-    const box = document.createElement('div');
-    box.className = 'css-g5y9jx r-1awozwy r-z2wwpe r-1phboty r-1777fci bx-checkbox-box';
+    const box = document.createElement('span');
+    box.className = 'bx-checkbox-box';
     box.appendChild(cfg.createUiIcon('check'));
 
-    nativeWrap.appendChild(input);
-    nativeWrap.appendChild(box);
+    boxWrap.appendChild(input);
+    boxWrap.appendChild(box);
 
     row.appendChild(textWrap);
-    row.appendChild(nativeWrap);
+    row.appendChild(boxWrap);
     return row;
   }
 
@@ -743,7 +742,7 @@
         tabEl.removeAttribute('href');
         tabEl.removeAttribute('data-testid');
         tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
-        tabEl.classList.add('bx-settings-tab');
+        tabEl.style.cursor = 'pointer';
         const span = tabEl.querySelector('span');
         if (span) span.textContent = 'Better X';
       } else {
