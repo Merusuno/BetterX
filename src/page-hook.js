@@ -11,39 +11,24 @@
       for (let i = 0; i < obj.length; i++) extractUserMeta(obj[i], out, depth + 1);
       return;
     }
-    const legacy = obj.legacy;
-    if (
-      legacy &&
-      typeof legacy === 'object' &&
-      typeof legacy.screen_name === 'string' &&
-      typeof legacy.created_at === 'string'
-    ) {
-      const ts = Date.parse(legacy.created_at);
+    const profile = [obj.core, obj.legacy, obj].find(
+      (p) => typeof p?.screen_name === 'string' && typeof p.created_at === 'string'
+    );
+    if (profile && !profile.full_text) {
+      const ts = Date.parse(profile.created_at);
       if (!Number.isNaN(ts)) {
-        out[legacy.screen_name.toLowerCase()] = {
+        const relation = obj.relationship_perspectives || profile;
+        out[profile.screen_name.toLowerCase()] = {
           createdAt: ts,
-          following: Boolean(legacy.following),
-          followedBy: Boolean(legacy.followed_by),
-        };
-      }
-    } else if (
-      typeof obj.screen_name === 'string' &&
-      typeof obj.created_at === 'string' &&
-      !obj.full_text
-    ) {
-      const ts = Date.parse(obj.created_at);
-      if (!Number.isNaN(ts)) {
-        out[obj.screen_name.toLowerCase()] = {
-          createdAt: ts,
-          following: Boolean(obj.following),
-          followedBy: Boolean(obj.followed_by),
+          following: Boolean(relation.following),
+          followedBy: Boolean(relation.followed_by),
         };
       }
     }
     const keys = Object.keys(obj);
     for (let i = 0; i < keys.length; i++) {
       const v = obj[keys[i]];
-      if (v && typeof v === 'object') extractUserMeta(v, out, depth + 1);
+      if (v && typeof v === 'object' && v !== profile) extractUserMeta(v, out, depth + 1);
     }
   }
 
