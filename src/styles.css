@@ -359,6 +359,10 @@ html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"][d
   height: 16px;
 }
 
+.bx-deck-iframe:not(.is-loaded) {
+  opacity: 0;
+}
+
 .bx-deck-iframe {
   flex: 1;
   width: 100%;

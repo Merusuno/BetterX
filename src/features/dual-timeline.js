@@ -157,6 +157,7 @@
     const iframe = document.createElement('iframe');
     iframe.className = 'bx-deck-iframe';
     iframe.dataset.bxTabIndex = String(tabIndex);
+    iframe.addEventListener('load', () => iframe.classList.add('is-loaded'));
     iframe.src = targetUrl;
 
     pane.appendChild(bar);
