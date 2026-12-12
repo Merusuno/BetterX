@@ -114,7 +114,7 @@
   function buildHomeView(isSingleColumn) {
     const frag = document.createDocumentFragment();
     frag.appendChild(
-      buildPanelHeader('Better X', {
+      buildPanelHeader('BetterX', {
         showBack: isSingleColumn,
         onBack: () => closePanel(true),
       })
@@ -600,7 +600,7 @@
     if (view === 'right') return `${cfg.t('pivotRightTitle')} / X`;
     if (view === 'notifications') return `${cfg.t('pivotNotifTitle')} / X`;
     if (view === 'profile') return `${cfg.t('pivotProfileTitle')} / X`;
-    return 'Better X / X';
+    return 'BetterX / X';
   }
 
   function openView(view, updateHash = true) {
@@ -736,7 +736,7 @@
         tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
         tabEl.style.cursor = 'pointer';
         const span = tabEl.querySelector('span');
-        if (span) span.textContent = 'Better X';
+        if (span) span.textContent = 'BetterX';
       } else {
         tabEl = document.createElement('button');
         tabEl.type = 'button';
@@ -744,7 +744,7 @@
         tabEl.setAttribute('role', 'tab');
         tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
         const titleSpan = document.createElement('span');
-        titleSpan.textContent = 'Better X';
+        titleSpan.textContent = 'BetterX';
         tabEl.appendChild(titleSpan);
         tabEl.appendChild(cfg.createUiIcon('chevron_right', 'bx-settings-tab-chevron'));
       }
