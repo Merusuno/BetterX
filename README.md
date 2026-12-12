@@ -1,6 +1,7 @@
-<img src="icons/icon128.png" width="96" alt="">
-
-# BetterX
+<h1>
+  <img alt="" src="./icons/icon128.png" width="96" valign="middle">
+  &nbsp;BetterX
+</h1>
 
 ## 機能
 
