@@ -1,6 +1,7 @@
 (() => {
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
+  let swCleared = false;
 
   function initEmbeddedMode() {
     document.documentElement?.setAttribute('data-bx-embedded', '1');
@@ -83,10 +84,23 @@
     ];
   }
 
+  function ensureNoServiceWorkerBlocking(callback) {
+    if (swCleared || !navigator.serviceWorker?.getRegistrations) {
+      callback();
+      return;
+    }
+    swCleared = true;
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {})
+      .finally(callback);
+  }
+
   function ensureSecondTimelinePane() {
     const s = st.state.settings;
     const shouldShow =
-      !st.isSettingsPage() &&
+      location.pathname === '/home' &&
       Boolean(s.right.hideRightSidebarAll) &&
       s.rightHiddenMode === 'second_timeline';
 
@@ -102,7 +116,7 @@
     if (!hostParent) return;
 
     const tabIndex = s.secondTimelineTabIndex ?? 1;
-    const targetUrl = `https://x.com/home#bx-tab=${tabIndex}`;
+    const targetUrl = `${location.origin}/home#bx-tab=${tabIndex}`;
     const tabs = getAvailableHomeTabs();
 
     if (existing) {
@@ -146,18 +160,21 @@
     reloadBtn.appendChild(cfg.createUiIcon('reload'));
     reloadBtn.addEventListener('click', () => {
       const iframe = pane.querySelector('iframe');
-      if (iframe) iframe.src = `https://x.com/home#bx-tab=${st.state.settings.secondTimelineTabIndex ?? 1}`;
+      if (iframe) iframe.src = `${location.origin}/home#bx-tab=${st.state.settings.secondTimelineTabIndex ?? 1}`;
     });
     bar.appendChild(reloadBtn);
 
     const iframe = document.createElement('iframe');
     iframe.className = 'bx-deck-iframe';
     iframe.dataset.bxTabIndex = String(tabIndex);
-    iframe.src = targetUrl;
 
     pane.appendChild(bar);
     pane.appendChild(iframe);
     hostParent.appendChild(pane);
+
+    ensureNoServiceWorkerBlocking(() => {
+      if (iframe.isConnected) iframe.src = targetUrl;
+    });
   }
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
