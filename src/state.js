@@ -110,14 +110,26 @@
     state.listeners.add(fn);
   }
 
+  let saveTimer = null;
   function saveSettings(next) {
     state.settings = cfg.normalizeSettings(next);
     applyRootAttributes();
     notifyChange();
-    if (typeof chrome !== 'undefined' && chrome.storage?.sync) {
-      chrome.storage.sync.set({ [cfg.STORAGE_KEY]: state.settings });
-    }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSettings, 500);
   }
+
+  function flushSettings() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (typeof chrome === 'undefined' || !chrome.storage?.sync) return;
+    chrome.storage.sync
+      .set({ [cfg.STORAGE_KEY]: state.settings })
+      .catch(() => showToast(cfg.t('saveFailedToast'), 5000));
+  }
+
+  window.addEventListener('pagehide', flushSettings);
 
   function getAccountDiscovery() {
     const user = getUsername() || '__default__';
@@ -208,7 +220,9 @@
 
     chrome.storage.onChanged?.addListener((changes, areaName) => {
       if (areaName === 'sync' && changes[cfg.STORAGE_KEY]?.newValue) {
-        state.settings = cfg.normalizeSettings(changes[cfg.STORAGE_KEY].newValue);
+        const next = cfg.normalizeSettings(changes[cfg.STORAGE_KEY].newValue);
+        if (saveTimer || JSON.stringify(next) === JSON.stringify(state.settings)) return;
+        state.settings = next;
         applyRootAttributes();
         notifyChange();
       }
