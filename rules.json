@@ -11,7 +11,7 @@
     },
     "condition": {
       "initiatorDomains": ["x.com", "twitter.com"],
-      "requestDomains": ["x.com", "twitter.com"],
+      "regexFilter": "^https://(x|twitter)\\.com/home\\?lang=",
       "resourceTypes": ["sub_frame"]
     }
   }
