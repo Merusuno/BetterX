@@ -16,6 +16,7 @@
     features.sidebar.applyMoreMenuLayout();
     features.rightSidebar.tagRightSidebarCards();
     features.profileCleanup.cleanProfileElements();
+    features.notificationsFilter.applyNotificationsFilter();
     features.newAccountDim.applyNewAccountDimming();
     features.dualTimeline.scanHomeTimelineTabs();
     features.dualTimeline.ensureSecondTimelinePane();

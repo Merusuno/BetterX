@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BetterX",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Customize X sidebars, dual timelines, profile clutter, new-account dimming, and temporary composer account switching.",
   "permissions": [
     "storage",
@@ -49,6 +49,7 @@
         "src/features/right-sidebar.js",
         "src/features/dual-timeline.js",
         "src/features/profile-cleanup.js",
+        "src/features/notifications-filter.js",
         "src/features/new-account-dim.js",
         "src/features/temp-account-post.js",
         "src/ui/sidebar-editor.js",
