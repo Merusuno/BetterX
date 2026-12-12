@@ -28,7 +28,11 @@
   }
 
   function classifyNotification(article) {
-    const text = (article.innerText || '').trim();
+    let text = article.innerText || '';
+    for (const quoted of article.querySelectorAll('[data-testid="tweetText"]')) {
+      text = text.replace(quoted.innerText, '');
+    }
+    text = text.trim();
     const lower = text.toLowerCase();
 
     if (
