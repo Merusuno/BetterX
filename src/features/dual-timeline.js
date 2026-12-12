@@ -2,6 +2,8 @@
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
 
+  let homeTab = null;
+
   function initEmbeddedMode() {
     document.documentElement?.setAttribute('data-bx-embedded', '1');
     let desiredTabIndex = null;
@@ -69,6 +71,7 @@
     if (location.pathname !== '/home') return;
     const tabEls = document.querySelectorAll('[data-testid="primaryColumn"] [role="tablist"] [role="tab"]');
     if (tabEls.length < 2) return;
+    homeTab = tabEls[0];
     const tabs = Array.from(tabEls)
       .map((el, index) => ({ index, label: (el.innerText || '').trim() }))
       .filter((item) => item.label.length > 0);
@@ -89,12 +92,13 @@
 
   function ensureSecondTimelinePane() {
     const s = st.state.settings;
+    const existing = document.getElementById('betterx-second-timeline');
+    const isHomeBehindDialog = Boolean(existing && homeTab?.isConnected);
     const shouldShow =
-      location.pathname === '/home' &&
+      (location.pathname === '/home' || isHomeBehindDialog) &&
       Boolean(s.right.hideRightSidebarAll) &&
       s.rightHiddenMode === 'second_timeline';
 
-    const existing = document.getElementById('betterx-second-timeline');
     if (!shouldShow) {
       if (existing) existing.remove();
       return;
