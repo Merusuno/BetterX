@@ -1,0 +1,74 @@
+(() => {
+  const st = window.__BetterXState;
+  const features = window.__BetterXFeatures;
+  const ui = window.__BetterXUI;
+
+  if (window.self !== window.top) {
+    features.dualTimeline.initEmbeddedMode();
+    return;
+  }
+
+  let lastPathname = location.pathname;
+  let scheduledTick = false;
+
+  function applyAll() {
+    features.sidebar.applyNavLayout();
+    features.sidebar.applyMoreMenuLayout();
+    features.rightSidebar.tagRightSidebarCards();
+    features.profileCleanup.cleanProfileElements();
+    features.newAccountDim.applyNewAccountDimming();
+    features.dualTimeline.scanHomeTimelineTabs();
+    features.dualTimeline.ensureSecondTimelinePane();
+    features.tempAccountPost.enhanceComposerAvatars();
+  }
+
+  function tick() {
+    scheduledTick = false;
+
+    if (location.pathname !== lastPathname) {
+      lastPathname = location.pathname;
+      document.documentElement?.setAttribute('data-bx-page', st.isSettingsPage() ? 'settings' : 'other');
+      if (st.state.activeView && !ui.settings.parseViewFromHash()) {
+        ui.settings.closePanel(false);
+      }
+    }
+
+    st.syncTheme();
+    applyAll();
+    ui.settings.ensureSettingsTab();
+  }
+
+  function scheduleTick() {
+    if (scheduledTick) return;
+    scheduledTick = true;
+    requestAnimationFrame(tick);
+  }
+
+  st.onStateChange(() => {
+    applyAll();
+    ui.settings.rerenderIfOpen();
+  });
+
+  window.addEventListener('popstate', scheduleTick);
+  window.addEventListener('hashchange', () => {
+    const hashView = ui.settings.parseViewFromHash();
+    if (hashView && st.isSettingsPage()) ui.settings.openView(hashView, false);
+    else if (st.state.activeView) ui.settings.closePanel(false);
+  });
+
+  st.loadStorage();
+
+  const startObserver = () => {
+    scheduleTick();
+    new MutationObserver(scheduleTick).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startObserver, { once: true });
+  } else {
+    startObserver();
+  }
+})();
