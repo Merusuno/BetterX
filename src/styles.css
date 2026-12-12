@@ -145,24 +145,65 @@ article[data-testid="tweet"][data-bx-new-account="hide"] {
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) header[role="banner"] {
-  flex-grow: 0 !important;
-  flex-shrink: 0 !important;
+  flex-grow: 1 !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) main[role="main"] {
-  flex-grow: 1 !important;
-  align-items: center !important;
+  align-items: flex-start !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) main[role="main"] > div {
-  width: clamp(640px, 60vw, 760px) !important;
+  width: clamp(640px, 56vw, 740px) !important;
   max-width: 100% !important;
-  margin: 0 auto !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) [data-testid="primaryColumn"] {
   max-width: 100% !important;
   width: 100% !important;
+}
+
+.bx-notif-bubble {
+  position: fixed;
+  z-index: 99998;
+  transform: translateY(-50%) scale(0.86);
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 13px;
+  border: none;
+  border-radius: 9999px;
+  background-color: #fe2c55;
+  color: #ffffff;
+  font-family: var(--bx-font);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+  box-shadow: 0 4px 16px rgba(254, 44, 85, 0.42);
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+}
+
+.bx-notif-bubble::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 6px 6px 6px 0;
+  border-style: solid;
+  border-color: transparent #fe2c55 transparent transparent;
+}
+
+.bx-notif-bubble.is-visible {
+  transform: translateY(-50%) scale(1);
+  opacity: 1;
+}
+
+.bx-notif-bubble-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"]:not([data-bx-page="settings"]) main[role="main"] > div {

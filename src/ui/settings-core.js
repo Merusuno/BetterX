@@ -74,7 +74,7 @@
 
   function buildToggleRow(labelText, descText, checked, dataAttrName, dataAttrVal, onChange) {
     const row = document.createElement('label');
-    row.className = 'bx-setting-row';
+    row.className = 'css-g5y9jx r-1loqt21 bx-setting-row';
 
     const textWrap = document.createElement('div');
     textWrap.className = 'bx-setting-text';
@@ -90,24 +90,25 @@
     textWrap.appendChild(labelEl);
     textWrap.appendChild(descEl);
 
-    const boxWrap = document.createElement('span');
-    boxWrap.className = 'bx-checkbox';
+    const nativeWrap = document.createElement('div');
+    nativeWrap.className = 'css-g5y9jx r-lrvibr bx-checkbox';
 
     const input = document.createElement('input');
     input.type = 'checkbox';
+    input.className = 'r-1p0dtai r-1pi2tsx r-1d2f490 r-crgep1 r-orgf3d r-t60dpp r-u8s1d r-zchlnj r-ipm5af r-13qz1uu r-1ei5mc7';
     input.checked = Boolean(checked);
     if (dataAttrName) input.setAttribute(dataAttrName, dataAttrVal);
     input.addEventListener('change', () => onChange(input.checked));
 
-    const box = document.createElement('span');
-    box.className = 'bx-checkbox-box';
+    const box = document.createElement('div');
+    box.className = 'css-g5y9jx r-1awozwy r-z2wwpe r-1phboty r-1777fci bx-checkbox-box';
     box.appendChild(cfg.createUiIcon('check'));
 
-    boxWrap.appendChild(input);
-    boxWrap.appendChild(box);
+    nativeWrap.appendChild(input);
+    nativeWrap.appendChild(box);
 
     row.appendChild(textWrap);
-    row.appendChild(boxWrap);
+    row.appendChild(nativeWrap);
     return row;
   }
 
@@ -712,28 +713,39 @@
     }
 
     if (!document.getElementById('betterx-settings-tab-wrap')) {
+      const templateTab = tablist.querySelector('a[role="tab"]');
       const wrap = document.createElement('div');
       wrap.id = 'betterx-settings-tab-wrap';
       wrap.className = 'bx-settings-tab-wrap';
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'bx-settings-tab';
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
+      let tabEl;
+      if (templateTab) {
+        tabEl = templateTab.cloneNode(true);
+        tabEl.removeAttribute('href');
+        tabEl.removeAttribute('data-testid');
+        tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
+        tabEl.classList.add('bx-settings-tab');
+        const span = tabEl.querySelector('span');
+        if (span) span.textContent = 'Better X';
+      } else {
+        tabEl = document.createElement('button');
+        tabEl.type = 'button';
+        tabEl.className = 'bx-settings-tab';
+        tabEl.setAttribute('role', 'tab');
+        tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = 'Better X';
+        tabEl.appendChild(titleSpan);
+        tabEl.appendChild(cfg.createUiIcon('chevron_right', 'bx-settings-tab-chevron'));
+      }
 
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = 'Better X';
-
-      btn.appendChild(titleSpan);
-      btn.appendChild(cfg.createUiIcon('chevron_right', 'bx-settings-tab-chevron'));
-      btn.addEventListener('click', (event) => {
+      tabEl.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
         openView('home', true);
       });
 
-      wrap.appendChild(btn);
+      wrap.appendChild(tabEl);
 
       const helpCenterLink = tablist.querySelector('a[href*="support.x.com"]');
       if (helpCenterLink && helpCenterLink.parentElement === tablist) {

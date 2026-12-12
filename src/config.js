@@ -60,48 +60,6 @@
     bird: [
       ['path', { d: 'M22 5.8c-.7.3-1.5.5-2.3.6.8-.5 1.5-1.3 1.8-2.2-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.6 11.6 0 0 1 3.4 4.6a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5v.1a4.1 4.1 0 0 0 3.3 4c-.6.2-1.2.2-1.8.1a4.1 4.1 0 0 0 3.8 2.8A8.2 8.2 0 0 1 2 18.4 11.6 11.6 0 0 0 8.3 20.2c7.5 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2.2z', fill: '#1d9bf0' }],
     ],
-    nav_lists: [
-      ['rect', { x: '4', y: '4', width: '16', height: '16', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['line', { x1: '8', y1: '9', x2: '16', y2: '9', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-      ['line', { x1: '8', y1: '13', x2: '16', y2: '13', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-      ['line', { x1: '8', y1: '17', x2: '13', y2: '17', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-    ],
-    nav_communities: [
-      ['circle', { cx: '9', cy: '9', r: '2.8', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['circle', { cx: '16', cy: '10', r: '2.2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6' }],
-      ['path', { d: 'M4 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-      ['path', { d: 'M15 15c2 0 3.6 1.2 4 3.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
-    ],
-    nav_premium: [
-      ['polygon', { points: '12,3 14.8,8.8 21,9.6 16.4,14 17.6,20.2 12,17.2 6.4,20.2 7.6,14 3,9.6 9.2,8.8', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linejoin': 'round' }],
-    ],
-    nav_creator: [
-      ['polygon', { points: '12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linejoin': 'round' }],
-    ],
-    nav_articles: [
-      ['rect', { x: '5', y: '3', width: '14', height: '18', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['line', { x1: '8', y1: '8', x2: '16', y2: '8', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
-      ['line', { x1: '8', y1: '12', x2: '16', y2: '12', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
-      ['line', { x1: '8', y1: '16', x2: '12', y2: '16', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }],
-    ],
-    nav_business: [
-      ['rect', { x: '3', y: '7', width: '18', height: '13', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['path', { d: 'M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-    ],
-    nav_ads: [
-      ['rect', { x: '3', y: '5', width: '18', height: '14', rx: '2', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['polyline', { points: '9,15 15,9', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-      ['polyline', { points: '10,9 15,9 15,14', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
-    ],
-    nav_spaces: [
-      ['rect', { x: '9', y: '3', width: '6', height: '11', rx: '3', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['path', { d: 'M5 11a7 7 0 0 0 14 0', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-      ['line', { x1: '12', y1: '18', x2: '12', y2: '21', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
-    ],
-    nav_settings: [
-      ['circle', { cx: '12', cy: '12', r: '3', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8' }],
-      ['circle', { cx: '12', cy: '12', r: '8', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-dasharray': '3.2 2.4' }],
-    ],
     dot: [
       ['circle', { cx: '12', cy: '12', r: '3.5', fill: 'currentColor' }],
     ],
@@ -151,9 +109,10 @@
       newAccActionHide: '完全に非表示にする',
       newAccExcludeFollowing: ['フォロー中のユーザーを除外', '自分がフォローしているアカウントには適用しません。'],
       newAccExcludeFollowers: ['フォロワーを除外', '自分をフォローしているアカウントには適用しません。'],
-      newAccKeywordsLabel: '特定のキーワードを含む場合のみ適用（任意）',
-      newAccKeywordsPlaceholder: 'カンマ区切りで入力（例: 副業, 投資, 配布）',
-      notifIntro: '通知画面とチャット画面の不要な表示を非表示にします。',
+      newAccKeywordsLabel: '除外キーワード（ホワイトリスト・任意）',
+      newAccKeywordsPlaceholder: 'カンマ区切り（含まれるポストは対象外）',
+      notifIntro: '通知画面とチャット画面のカスタマイズを設定します。',
+      showNotifBubble: ['通知の内訳を吹き出しで表示', 'ロード時や新着時に通知アイコンの横へ種類別の件数を吹き出し表示します。'],
       hideNotifCommunityNotes: ['コミュニティノート通知を非表示', 'コミュニティノート関連の通知を非表示にします。'],
       hideNotifRecommended: ['おすすめポスト通知を非表示', 'おすすめポストや人気ポストの通知を非表示にします。'],
       hideChatRecommended: ['X Chat画面のおすすめを非表示', 'チャット画面に表示されるおすすめ欄を非表示にします。'],
@@ -225,9 +184,10 @@
       newAccActionHide: 'Hide completely',
       newAccExcludeFollowing: ['Exclude accounts you follow', 'Do not apply to people you follow.'],
       newAccExcludeFollowers: ['Exclude your followers', 'Do not apply to accounts that follow you.'],
-      newAccKeywordsLabel: 'Only match when text or username contains keywords (optional)',
-      newAccKeywordsPlaceholder: 'Comma-separated (e.g. crypto, giveaway)',
-      notifIntro: 'Hide unwanted items from Notifications and X Chat.',
+      newAccKeywordsLabel: 'Whitelist keywords (optional)',
+      newAccKeywordsPlaceholder: 'Comma-separated (matching posts are exempt)',
+      notifIntro: 'Customize Notifications and X Chat.',
+      showNotifBubble: ['Show notification breakdown bubble', 'Pop up a breakdown bubble next to Notifications showing counts by type.'],
       hideNotifCommunityNotes: ['Hide Community Notes notifications', 'Hide Community Notes activity from Notifications.'],
       hideNotifRecommended: ['Hide recommended post notifications', 'Hide recommended or popular post notifications.'],
       hideChatRecommended: ['Hide recommendations in X Chat', 'Hide the Recommended section on the X Chat page.'],
@@ -528,6 +488,7 @@
   ];
 
   const NOTIFICATION_ITEMS = [
+    { key: 'showNotifBubble', defaultValue: true },
     { key: 'hideNotifCommunityNotes', defaultValue: true },
     { key: 'hideNotifRecommended', defaultValue: true },
     { key: 'hideChatRecommended', defaultValue: true },
