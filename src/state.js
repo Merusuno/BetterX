@@ -162,7 +162,17 @@
       (result) => {
         if (chrome.runtime?.lastError) return;
         if (result?.[cfg.DISCOVERY_KEY] && typeof result[cfg.DISCOVERY_KEY] === 'object') {
-          state.discoveryByAccount = result[cfg.DISCOVERY_KEY];
+          const incoming = result[cfg.DISCOVERY_KEY];
+          for (const [acct, data] of Object.entries(incoming)) {
+            if (!data || typeof data !== 'object') continue;
+            const cur = state.discoveryByAccount[acct] || { sidebarIds: [], moreIds: [], labels: {}, icons: {} };
+            state.discoveryByAccount[acct] = {
+              sidebarIds: Array.from(new Set([...(data.sidebarIds || []), ...(cur.sidebarIds || [])])),
+              moreIds: Array.from(new Set([...(data.moreIds || []), ...(cur.moreIds || [])])),
+              labels: { ...(data.labels || {}), ...(cur.labels || {}) },
+              icons: { ...(data.icons || {}), ...(cur.icons || {}) },
+            };
+          }
         }
         if (Array.isArray(result?.[cfg.ACCOUNTS_CACHE_KEY])) {
           state.cachedAccounts = result[cfg.ACCOUNTS_CACHE_KEY];

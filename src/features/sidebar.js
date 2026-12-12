@@ -68,16 +68,13 @@
   function isItemAvailableForCurrentAccount(id) {
     const item = cfg.NAV_ITEM_MAP[id];
     if (!item) return false;
-    if (item.lockedVisible || item.onlyWhenNativePresent) return true;
+    if (item.lockedVisible || item.onlyWhenNativePresent || item.defaultZone === 'more') return true;
 
     const disc = st.getAccountDiscovery();
     const hasDiscoveredSidebar = disc.sidebarIds && disc.sidebarIds.length > 0;
-    const hasDiscoveredMore = disc.moreIds && disc.moreIds.length > 0;
 
     if (hasDiscoveredSidebar) {
-      if (disc.sidebarIds.includes(id) || disc.moreIds.includes(id)) return true;
-      if (item.defaultZone === 'more' && !hasDiscoveredMore) return true;
-      return false;
+      return disc.sidebarIds.includes(id) || (disc.moreIds && disc.moreIds.includes(id));
     }
     return true;
   }
@@ -410,7 +407,8 @@
             discChanged = true;
           }
           const liveSvg = captureLiveSvg(child);
-          if (liveSvg && (!disc.icons[id] || disc.icons[id].paths[0] !== liveSvg.paths[0])) {
+          const sharedCur = st.state.discoveryByAccount.__shared__?.icons?.[id];
+          if (liveSvg && (!disc.icons[id] || disc.icons[id].paths[0] !== liveSvg.paths[0] || !sharedCur)) {
             disc.icons[id] = liveSvg;
             saveSharedIcon(id, liveSvg);
             discChanged = true;
@@ -419,9 +417,9 @@
       }
 
       if (currentMoreIds.length > 0) {
-        const nextIds = Array.from(new Set(currentMoreIds));
-        if (nextIds.join(',') !== disc.moreIds.join(',')) {
-          disc.moreIds = nextIds;
+        const merged = Array.from(new Set([...(disc.moreIds || []), ...currentMoreIds]));
+        if (merged.join(',') !== (disc.moreIds || []).join(',')) {
+          disc.moreIds = merged;
           discChanged = true;
         }
       }
