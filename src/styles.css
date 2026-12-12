@@ -377,7 +377,7 @@ html[data-bx-embedded="1"] [data-testid="chat-drawer-root"],
 html[data-bx-embedded="1"] [data-testid="chat-drawer-main"],
 html[data-bx-embedded="1"] [data-testid="DMDrawer"],
 html[data-bx-embedded="1"] [data-testid="BottomBar"],
-html[data-bx-embedded="1"] [data-bx-embedded-composer="1"] {
+html[data-bx-embedded-home] [data-bx-embedded-hidden="1"] {
   display: none !important;
 }
 

@@ -4,6 +4,25 @@
 
   let homeTab = null;
 
+  function hideEmbeddedHomeHeader() {
+    const isHome = location.pathname === '/home';
+    document.documentElement.toggleAttribute('data-bx-embedded-home', isHome);
+    if (!isHome) return;
+
+    const primary = document.querySelector('[data-testid="primaryColumn"]');
+    const tab = primary?.querySelector('[role="tab"]');
+    if (!tab) return;
+
+    const hide = (start, isBoundary) => {
+      if (!start || start.closest('[data-bx-embedded-hidden]')) return;
+      let el = start;
+      while (el.parentElement !== primary && !isBoundary(el.parentElement)) el = el.parentElement;
+      if (el.parentElement !== primary) el.setAttribute('data-bx-embedded-hidden', '1');
+    };
+    hide(tab, (parent) => getComputedStyle(parent).position === 'sticky');
+    hide(primary.querySelector('[data-testid="tweetTextarea_0"]'), (parent) => parent.contains(tab));
+  }
+
   function initEmbeddedMode() {
     document.documentElement?.setAttribute('data-bx-embedded', '1');
     let desiredTabIndex = null;
@@ -16,23 +35,10 @@
       st.syncTheme();
       window.__BetterXFeatures.newAccountDim.applyNewAccountDimming();
 
-      const ta = document.querySelector('[data-testid="primaryColumn"] [data-testid="tweetTextarea_0"]');
-      if (ta) {
-        let el = ta.parentElement;
-        for (let d = 0; d < 25 && el; d++) {
-          if (el.parentElement?.getAttribute('data-testid') === 'primaryColumn') break;
-          if (el.querySelector('[data-testid="tweetButtonInline"]')) {
-            if (el.parentElement && el.parentElement.children.length > 2) {
-              el.setAttribute('data-bx-embedded-composer', '1');
-              break;
-            }
-          }
-          el = el.parentElement;
-        }
-      }
+      hideEmbeddedHomeHeader();
 
-      if (desiredTabIndex !== null && lastAppliedTabIndex !== desiredTabIndex) {
-        const tabs = document.querySelectorAll('[data-testid="primaryColumn"] [role="tablist"] [role="tab"]');
+      if (location.pathname === '/home' && desiredTabIndex !== null && lastAppliedTabIndex !== desiredTabIndex) {
+        const tabs = document.querySelectorAll('[data-testid="primaryColumn"] [role="tablist"] div[role="tab"]');
         if (tabs.length > desiredTabIndex) {
           const target = tabs[desiredTabIndex];
           if (target.getAttribute('aria-selected') !== 'true') target.click();
@@ -46,6 +52,8 @@
       if (event.data?.type === 'bx:select-tab' && typeof event.data.index === 'number') {
         desiredTabIndex = event.data.index;
         lastAppliedTabIndex = null;
+        if (location.pathname === '/home') window.scrollTo(0, 0);
+        else st.spaNavigate('/home');
         tickEmbedded();
       }
     });
