@@ -15,10 +15,7 @@
         cardType = 'search';
       } else if (child.querySelector('aside a[href^="/i/premium_sign_up"]')) {
         cardType = 'premium';
-      } else if (
-        child.querySelector('aside [data-testid="UserCell"]') ||
-        child.querySelector('aside a[href^="/i/connect_people"]')
-      ) {
+      } else if (child.querySelector('aside a[href^="/i/connect_people"]')) {
         cardType = 'who_to_follow';
       } else if (
         child.querySelector('section [data-testid="trend"]') ||

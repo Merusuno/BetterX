@@ -76,7 +76,6 @@ html[data-bx-hide-right-premium="1"] [data-testid="sidebarColumn"] div:has(> asi
 }
 
 html[data-bx-hide-right-who-to-follow="1"] [data-testid="sidebarColumn"] [data-bx-right-card="who_to_follow"],
-html[data-bx-hide-right-who-to-follow="1"] [data-testid="sidebarColumn"] div:has(> aside [data-testid="UserCell"]),
 html[data-bx-hide-right-who-to-follow="1"] [data-testid="sidebarColumn"] div:has(> aside a[href^="/i/connect_people"]) {
   display: none !important;
 }
