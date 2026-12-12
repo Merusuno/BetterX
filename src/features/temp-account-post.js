@@ -124,10 +124,32 @@
     saveDraftPayload(payload);
   }
 
+  function findComposerTextarea() {
+    return (
+      document.querySelector('[role="dialog"] [data-testid="tweetTextarea_0"]') ||
+      document.querySelector('[data-testid="tweetTextarea_0"]')
+    );
+  }
+
+  let dialogWaitStart = 0;
+  function findRestoreTextarea(payload) {
+    const ta = findComposerTextarea();
+    if (!ta) return null;
+    const expectsDialog = Boolean(payload.quoteUrl) || (payload.returnPath || '').startsWith('/compose/');
+    if (expectsDialog && !ta.closest('[role="dialog"]')) {
+      if (!dialogWaitStart) {
+        dialogWaitStart = Date.now();
+        setTimeout(tryRestoreComposerDraft, 5100);
+      }
+      if (Date.now() - dialogWaitStart < 5000) return null;
+    }
+    return ta;
+  }
+
   async function applyDraft(payload, ta) {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const getRoot = () => {
-      const current = document.querySelector('[data-testid="tweetTextarea_0"]');
+      const current = findComposerTextarea();
       return current ? findComposerRoot(current) : document.body;
     };
 
@@ -200,7 +222,7 @@
         }
       }
 
-      const ta = document.querySelector('[data-testid="tweetTextarea_0"]');
+      const ta = findRestoreTextarea(payload);
       if (!ta) return;
 
       draftRestored = true;
