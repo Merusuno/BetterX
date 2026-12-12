@@ -98,6 +98,27 @@
     ];
   }
 
+  function renderChips(pane, tabs, tabIndex) {
+    const bar = pane.querySelector('.bx-deck-bar');
+    const chipsKey = JSON.stringify([tabs, tabIndex]);
+    if (bar.dataset.bxChips === chipsKey) return;
+    bar.dataset.bxChips = chipsKey;
+
+    for (const chip of bar.querySelectorAll('.bx-deck-chip')) chip.remove();
+    const reloadBtn = bar.querySelector('.bx-deck-reload');
+    for (const tab of tabs) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `bx-deck-chip${tab.index === tabIndex ? ' is-active' : ''}`;
+      chip.textContent = tab.label;
+      chip.addEventListener('click', () => {
+        pane.querySelector('iframe').dataset.bxTabIndex = '';
+        st.saveSettings({ ...st.state.settings, secondTimelineTabIndex: tab.index });
+      });
+      bar.insertBefore(chip, reloadBtn);
+    }
+  }
+
   function ensureSecondTimelinePane() {
     const s = st.state.settings;
     const existing = document.getElementById('betterx-second-timeline');
@@ -132,9 +153,7 @@
           iframe.src = targetUrl;
         }
       }
-      for (const chip of existing.querySelectorAll('.bx-deck-chip')) {
-        chip.classList.toggle('is-active', chip.dataset.bxTabIndex === String(tabIndex));
-      }
+      renderChips(existing, tabs, tabIndex);
       return;
     }
 
@@ -143,18 +162,6 @@
 
     const bar = document.createElement('div');
     bar.className = 'bx-deck-bar';
-
-    for (const tab of tabs) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `bx-deck-chip${tab.index === tabIndex ? ' is-active' : ''}`;
-      chip.dataset.bxTabIndex = String(tab.index);
-      chip.textContent = tab.label;
-      chip.addEventListener('click', () => {
-        st.saveSettings({ ...st.state.settings, secondTimelineTabIndex: tab.index });
-      });
-      bar.appendChild(chip);
-    }
 
     const reloadBtn = document.createElement('button');
     reloadBtn.type = 'button';
@@ -175,6 +182,7 @@
     pane.appendChild(bar);
     pane.appendChild(iframe);
     hostParent.appendChild(pane);
+    renderChips(pane, tabs, tabIndex);
   }
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
