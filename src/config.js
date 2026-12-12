@@ -267,9 +267,12 @@
     },
   };
 
+  function getPageLang() {
+    return document.documentElement?.lang || navigator.language || 'en';
+  }
+
   function getLang() {
-    const lang = (document.documentElement?.lang || navigator.language || 'en').toLowerCase();
-    return lang.startsWith('ja') ? 'ja' : 'en';
+    return getPageLang().toLowerCase().startsWith('ja') ? 'ja' : 'en';
   }
 
   function t(key, ...args) {
@@ -723,6 +726,7 @@
     PROFILE_ITEMS,
     NOTIFICATION_ITEMS,
     getLang,
+    getPageLang,
     t,
     getDefaultItemLabel,
     createDefaultSettings,
