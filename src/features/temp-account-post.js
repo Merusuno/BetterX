@@ -146,23 +146,35 @@
     return ta;
   }
 
+  async function restoreText(text, initialTextarea) {
+    const compact = (value) => (value || '').replace(/\s+/g, '');
+    const readText = () => compact(findComposerTextarea()?.innerText);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ta = findComposerTextarea() || initialTextarea;
+      if (attempt === 0 || !readText()) {
+        ta.focus();
+        const dt = new DataTransfer();
+        dt.setData('text/plain', text);
+        ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      }
+      if (await st.waitFor(() => readText().includes(compact(text)), 1000)) return true;
+    }
+    return false;
+  }
+
   async function applyDraft(payload, ta) {
     const getRoot = () => {
       const current = findComposerTextarea();
       return current ? findComposerRoot(current) : document.body;
     };
 
-    if (payload.text && !payload.quoteUrl) {
-      ta.focus();
-      const dt = new DataTransfer();
-      dt.setData('text/plain', payload.text);
-      ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-    }
+    const textRestored = !payload.text || Boolean(payload.quoteUrl) || (await restoreText(payload.text, ta));
+    if (textRestored) clearDraftPayload();
     await st.sleep(300);
 
     const { composerMedia, composerExtras } = window.__BetterXFeatures;
     const draftMedia = await composerMedia.take();
-    const failed = [...(payload.mediaFailed || [])];
+    const failed = [...(textRestored ? [] : ['text']), ...(payload.mediaFailed || [])];
     if (draftMedia?.files.length > 0 && !(await composerMedia.restoreFiles(getRoot, draftMedia.files))) {
       failed.push('media');
     }
@@ -225,9 +237,14 @@
       if (!ta) return;
 
       draftRestored = true;
-      clearDraftPayload();
       applyDraft(payload, ta);
     });
+  }
+
+  function abortSwitch() {
+    clearDraftPayload();
+    window.__BetterXFeatures.composerMedia.take();
+    st.showToast(cfg.t('switchFailedToast'), 5000);
   }
 
   async function triggerSafeNativeSwitch(targetHandle, textareaEl) {
@@ -238,12 +255,18 @@
     switching = true;
     try {
       await saveComposerDraft(textareaEl);
+    } catch {
+      abortSwitch();
+      return;
     } finally {
       switching = false;
     }
 
     const switcherBtn = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
-    if (!switcherBtn) return;
+    if (!switcherBtn) {
+      abortSwitch();
+      return;
+    }
     switcherBtn.click();
 
     let attempts = 0;
@@ -261,6 +284,7 @@
         return;
       }
       if (attempts < 15) setTimeout(tryClickTarget, 80);
+      else abortSwitch();
     };
     setTimeout(tryClickTarget, 80);
   }
