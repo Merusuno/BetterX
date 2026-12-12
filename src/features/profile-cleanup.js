@@ -5,7 +5,36 @@
     );
   }
 
+  function cleanProfileEditImagine() {
+    if (location.pathname !== '/settings/profile') return;
+    const layers = document.getElementById('layers');
+    if (!layers) return;
+
+    for (const btn of layers.querySelectorAll('button, a, div[role="button"]')) {
+      const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
+      if (aria.includes('imagine')) {
+        btn.setAttribute('data-bx-profile-el', 'imagine');
+      }
+    }
+
+    for (const el of layers.querySelectorAll('div')) {
+      if (el.hasAttribute('data-bx-profile-el')) continue;
+      if (el.childElementCount > 6) continue;
+      const txt = (el.innerText || '').trim();
+      if (txt.length < 8 || txt.length > 160) continue;
+      const lower = txt.toLowerCase();
+      if (
+        (lower.includes('imagine') || txt.includes('Imagineで画像を編集')) &&
+        el.querySelector('button')
+      ) {
+        const parentSame = el.parentElement && (el.parentElement.innerText || '').trim() === txt;
+        if (!parentSame) el.setAttribute('data-bx-profile-el', 'imagine');
+      }
+    }
+  }
+
   function cleanProfileElements() {
+    cleanProfileEditImagine();
     const primary = document.querySelector('[data-testid="primaryColumn"]');
     if (!primary) return;
 
