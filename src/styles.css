@@ -34,6 +34,11 @@ header[role="banner"] nav[role="navigation"] [data-testid="AppTabBar_More_Menu"]
   flex-direction: column !important;
 }
 
+[data-bx-more-list="1"] > [role="separator"],
+[data-bx-more-list="1"] > div:has(> [role="separator"]) {
+  display: none !important;
+}
+
 a[data-bx-custom-nav] {
   text-decoration: none;
 }

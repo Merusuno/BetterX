@@ -146,13 +146,14 @@
     return a;
   }
 
-  function buildCustomMoreLink(item, templateLink, nativeSidebarEl) {
-    const a = templateLink.cloneNode(true);
+  function buildCustomMoreRow(item, templateRow, nativeSidebarEl) {
+    const row = templateRow.cloneNode(true);
+    const a = getRowLink(row);
     const labelText = getItemDisplayLabel(item.id);
     const href = st.resolveHref(item);
 
+    row.removeAttribute('data-bx-hidden');
     a.removeAttribute('data-testid');
-    a.removeAttribute('data-bx-hidden');
     a.setAttribute('data-bx-custom-more', item.id);
     a.setAttribute('href', href);
 
@@ -185,7 +186,24 @@
       });
     }
 
-    return a;
+    return row;
+  }
+
+  function getRowLink(row) {
+    if (row.tagName === 'A') return row;
+    return row.querySelector('a[href]');
+  }
+
+  function findMoreList(dropdown, anchorLink) {
+    for (let el = anchorLink.parentElement; el && dropdown.contains(el); el = el.parentElement) {
+      const ids = new Set();
+      for (const link of el.querySelectorAll('a[href]')) {
+        const id = identifyNavElement(link);
+        if (id) ids.add(id);
+      }
+      if (ids.size >= 2) return el;
+    }
+    return anchorLink.parentElement;
   }
 
   function isMoreDropdown(dropdown) {
@@ -381,8 +399,10 @@
         dropdown.querySelector('a[role="link"]');
       if (!templateLink) continue;
 
-      const listContainer = templateLink.parentElement;
+      const listContainer = findMoreList(dropdown, templateLink);
       if (!listContainer) continue;
+      const templateRow = Array.from(listContainer.children).find((c) => c.contains(templateLink));
+      if (!templateRow) continue;
       listContainer.setAttribute('data-bx-more-list', '1');
 
       const nativeById = new Map();
@@ -392,12 +412,14 @@
       const currentMoreIds = [];
 
       for (const child of Array.from(listContainer.children)) {
-        const customId = child.getAttribute('data-bx-custom-more');
+        const link = getRowLink(child);
+        if (!link) continue;
+        const customId = link.getAttribute('data-bx-custom-more');
         if (customId) {
           customById.set(customId, child);
           continue;
         }
-        const id = identifyNavElement(child);
+        const id = identifyNavElement(link);
         if (id) {
           nativeById.set(id, child);
           currentMoreIds.push(id);
@@ -464,7 +486,7 @@
 
         let customEl = customById.get(id);
         if (!customEl) {
-          customEl = buildCustomMoreLink(item, templateLink, nativeSidebarMap.get(id) || null);
+          customEl = buildCustomMoreRow(item, templateRow, nativeSidebarMap.get(id) || null);
           listContainer.appendChild(customEl);
           customById.set(id, customEl);
         }
