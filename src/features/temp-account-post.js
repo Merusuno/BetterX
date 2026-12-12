@@ -1,103 +1,75 @@
 (() => {
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
+  let draftRestored = false;
 
   function closePopover() {
     const existing = document.getElementById('betterx-account-popover');
     if (existing) existing.remove();
   }
 
-  function setAvatarVisual(avatarEl, imageUrl) {
-    if (!avatarEl) return;
-    const img = avatarEl.querySelector('img');
-    if (img) {
-      if (!img.dataset.bxOrigSrc) img.dataset.bxOrigSrc = img.src;
-      img.src = imageUrl || img.dataset.bxOrigSrc;
-    }
-    const bgDiv = avatarEl.querySelector('div[style*="background-image"]');
-    if (bgDiv) {
-      if (!bgDiv.dataset.bxOrigBg) bgDiv.dataset.bxOrigBg = bgDiv.style.backgroundImage;
-      bgDiv.style.backgroundImage = imageUrl ? `url("${imageUrl}")` : bgDiv.dataset.bxOrigBg;
-    }
+  function saveComposerDraft(textareaEl) {
+    if (!textareaEl) return;
+    const text = (textareaEl.innerText || '').trim();
+    if (!text) return;
+    try {
+      sessionStorage.setItem(cfg.DRAFT_RESTORE_KEY, text);
+    } catch {}
   }
 
-  function restoreAvatarVisual(avatarEl) {
-    if (!avatarEl) return;
-    avatarEl.classList.remove('is-temp-active');
-    const img = avatarEl.querySelector('img');
-    if (img && img.dataset.bxOrigSrc) img.src = img.dataset.bxOrigSrc;
-    const bgDiv = avatarEl.querySelector('div[style*="background-image"]');
-    if (bgDiv && bgDiv.dataset.bxOrigBg) bgDiv.style.backgroundImage = bgDiv.dataset.bxOrigBg;
-  }
-
-  function clearTempAccountSelection(notifyHook = true) {
-    st.state.activeTempAccount = null;
-    if (notifyHook) {
-      window.dispatchEvent(new CustomEvent('bx:set-temp-account', { detail: null }));
-    }
-    for (const ref of st.state.composerRefs) {
-      restoreAvatarVisual(ref.avatar);
-      if (ref.pill && ref.pill.parentElement) ref.pill.remove();
-      ref.pill = null;
-    }
-  }
-
-  function applyTempAccountSelection(account, composerRef) {
-    const currentUser = (st.getUsername() || '').toLowerCase();
-    const originalAccount = st.state.cachedAccounts.find(
-      (a) => a.handle.toLowerCase() === currentUser
-    );
-
-    if (!account || account.handle.toLowerCase() === currentUser) {
-      clearTempAccountSelection(true);
+  function tryRestoreComposerDraft() {
+    if (draftRestored) return;
+    let draft = '';
+    try {
+      draft = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY) || '';
+    } catch {
       return;
     }
-
-    clearTempAccountSelection(false);
-    st.state.activeTempAccount = {
-      targetUserId: account.userId,
-      originalUserId: originalAccount?.userId || '',
-      handle: account.handle,
-      name: account.name,
-      avatar: account.avatar,
-    };
-
-    window.dispatchEvent(
-      new CustomEvent('bx:set-temp-account', {
-        detail: {
-          targetUserId: st.state.activeTempAccount.targetUserId,
-          originalUserId: st.state.activeTempAccount.originalUserId,
-        },
-      })
-    );
-
-    setAvatarVisual(composerRef.avatar, account.avatar);
-    composerRef.avatar.classList.add('is-temp-active');
-
-    const pill = document.createElement('div');
-    pill.className = 'bx-temp-account-pill';
-
-    const txt = document.createElement('span');
-    txt.textContent = cfg.t('tempPostingAs', account.handle);
-
-    const clearBtn = document.createElement('button');
-    clearBtn.type = 'button';
-    clearBtn.className = 'bx-temp-account-clear';
-    clearBtn.appendChild(cfg.createUiIcon('close'));
-    clearBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      clearTempAccountSelection(true);
-    });
-
-    pill.appendChild(txt);
-    pill.appendChild(clearBtn);
-
-    const host = composerRef.avatar?.parentElement || composerRef.textarea?.parentElement;
-    if (host) {
-      host.appendChild(pill);
-      composerRef.pill = pill;
+    if (!draft) {
+      draftRestored = true;
+      return;
     }
+    const ta = document.querySelector('[data-testid="tweetTextarea_0"]');
+    if (!ta) return;
+
+    draftRestored = true;
+    try {
+      sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
+    } catch {}
+
+    ta.focus();
+    const dt = new DataTransfer();
+    dt.setData('text/plain', draft);
+    ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }
+
+  function triggerSafeNativeSwitch(targetHandle, textareaEl) {
+    closePopover();
+    const currentUser = (st.getUsername() || '').toLowerCase();
+    if (currentUser === targetHandle.toLowerCase()) return;
+
+    saveComposerDraft(textareaEl);
+
+    const switcherBtn = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+    if (!switcherBtn) return;
+    switcherBtn.click();
+
+    let attempts = 0;
+    const tryClickTarget = () => {
+      attempts++;
+      const layers = document.getElementById('layers');
+      const cells = layers ? Array.from(layers.querySelectorAll('[data-testid="UserCell"]')) : [];
+      const targetCell = cells.find((c) => {
+        const m = (c.innerText || '').match(/@([A-Za-z0-9_]+)/);
+        return m && m[1].toLowerCase() === targetHandle.toLowerCase();
+      });
+      if (targetCell) {
+        targetCell.click();
+        return;
+      }
+      if (attempts < 15) setTimeout(tryClickTarget, 80);
+    };
+    setTimeout(tryClickTarget, 80);
   }
 
   function openPopover(composerRef) {
@@ -122,22 +94,14 @@
     const body = document.createElement('div');
     popover.appendChild(body);
 
-    const renderList = (accounts) => {
-      body.textContent = '';
-      if (!accounts || accounts.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'bx-account-popover-empty';
-        empty.textContent = cfg.t('noOtherAccounts');
-        body.appendChild(empty);
-        return;
-      }
-
-      const selectedHandle = (
-        st.state.activeTempAccount?.handle ||
-        st.getUsername() ||
-        ''
-      ).toLowerCase();
-
+    const accounts = st.state.cachedAccounts;
+    if (!accounts || accounts.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'bx-account-popover-empty';
+      empty.textContent = cfg.t('noOtherAccounts');
+      body.appendChild(empty);
+    } else {
+      const currentHandle = (st.getUsername() || '').toLowerCase();
       for (const acc of accounts) {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -165,46 +129,21 @@
         btn.appendChild(img);
         btn.appendChild(meta);
 
-        if (acc.handle.toLowerCase() === selectedHandle) {
+        if (acc.handle.toLowerCase() === currentHandle) {
           btn.appendChild(cfg.createUiIcon('check', 'bx-account-popover-check'));
         }
 
         btn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          closePopover();
-          applyTempAccountSelection(acc, composerRef);
+          triggerSafeNativeSwitch(acc.handle, composerRef.textarea);
         });
 
         body.appendChild(btn);
       }
-    };
+    }
 
     document.body.appendChild(popover);
-
-    if (st.state.cachedAccounts.length > 0) {
-      renderList(st.state.cachedAccounts);
-    } else {
-      const loading = document.createElement('div');
-      loading.className = 'bx-account-popover-empty';
-      loading.textContent = cfg.t('loadingAccounts');
-      body.appendChild(loading);
-
-      const onLoaded = () => {
-        if (document.getElementById('betterx-account-popover')) {
-          renderList(st.state.cachedAccounts);
-        }
-        window.removeEventListener('bx:accounts', onLoaded);
-      };
-      window.addEventListener('bx:accounts', onLoaded);
-      window.dispatchEvent(new CustomEvent('bx:request-accounts'));
-      setTimeout(() => {
-        window.removeEventListener('bx:accounts', onLoaded);
-        if (document.getElementById('betterx-account-popover') && st.state.cachedAccounts.length === 0) {
-          renderList([]);
-        }
-      }, 2500);
-    }
 
     const onOutsideClick = (e) => {
       if (!popover.contains(e.target) && !anchorEl.contains(e.target)) {
@@ -216,6 +155,7 @@
   }
 
   function enhanceComposerAvatars() {
+    tryRestoreComposerDraft();
     if (!st.state.settings.composerAccountSwitcher) return;
     const currentUser = (st.getUsername() || '').toLowerCase();
     if (!currentUser) return;
@@ -244,9 +184,7 @@
       avatar.classList.add('bx-composer-avatar-switchable');
       avatar.title = cfg.t('switchAccountTooltip');
 
-      const ref = { avatar, textarea: ta, pill: null };
-      st.state.composerRefs.add(ref);
-
+      const ref = { avatar, textarea: ta };
       const clickTarget = avatar.closest('a') || avatar;
       clickTarget.addEventListener(
         'click',
@@ -268,13 +206,6 @@
     }
   });
 
-  window.addEventListener('bx:temp-account-cleared', () => {
-    clearTempAccountSelection(false);
-  });
-
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.tempAccountPost = {
-    enhanceComposerAvatars,
-    clearTempAccountSelection,
-  };
+  window.__BetterXFeatures.tempAccountPost = { enhanceComposerAvatars };
 })();
