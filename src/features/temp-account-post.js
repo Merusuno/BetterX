@@ -101,25 +101,6 @@
     return null;
   }
 
-  function detectReplyRestriction(composerRoot) {
-    if (!composerRoot) return null;
-    for (const btn of composerRoot.querySelectorAll('button')) {
-      const txt = (btn.innerText || '').trim();
-      if (
-        txt.includes('返信できます') ||
-        txt.includes('フォローしている') ||
-        txt.includes('認証済みアカウント') ||
-        txt.includes('can reply') ||
-        txt.includes('Accounts you follow') ||
-        txt.includes('Verified accounts') ||
-        txt.includes('Only accounts you mention')
-      ) {
-        return txt;
-      }
-    }
-    return null;
-  }
-
   function saveDraftPayload(payload) {
     try {
       if (typeof chrome !== 'undefined' && chrome.storage?.local) {
@@ -178,7 +159,7 @@
     let returnPath = location.pathname + location.search;
 
     const quoteUrl = detectQuoteUrl(composerRoot);
-    const replyRestriction = detectReplyRestriction(composerRoot);
+    const extras = window.__BetterXFeatures.composerExtras.capture(composerRoot);
 
     if (isDialog && !quoteUrl) {
       const statusLink = composerRoot?.querySelector('article a[href*="/status/"]');
@@ -196,7 +177,7 @@
       text,
       returnPath,
       quoteUrl,
-      replyRestriction,
+      extras,
       isReply: !quoteUrl && (isDialog || /\/status\/\d+/.test(returnPath)),
       media: hasAttachments ? pendingMediaFiles.slice(0, 4) : [],
       ts: Date.now(),
@@ -219,30 +200,6 @@
     if (dt.files.length === 0) return;
     fileInput.files = dt.files;
     fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function restoreReplyRestriction(composerRoot, targetLabel) {
-    if (!targetLabel) return;
-    const lower = targetLabel.toLowerCase();
-    if (lower.includes('everyone') || targetLabel.includes('全員')) return;
-
-    const btn = Array.from(composerRoot?.querySelectorAll('button') || []).find((b) => {
-      const t = (b.innerText || '').trim();
-      return t.includes('返信できます') || t.toLowerCase().includes('can reply');
-    });
-    if (!btn) return;
-    btn.click();
-
-    setTimeout(() => {
-      const items = document.querySelectorAll('#layers [role="menuitem"]');
-      for (const item of items) {
-        const txt = (item.innerText || '').trim();
-        if (txt && (txt.includes(targetLabel) || targetLabel.includes(txt))) {
-          item.click();
-          return;
-        }
-      }
-    }, 250);
   }
 
   let checkingRestore = false;
@@ -300,9 +257,11 @@
         setTimeout(() => restoreMediaFiles(composerRoot, payload.media), 300);
       }
 
-      if (payload.replyRestriction) {
-        setTimeout(() => restoreReplyRestriction(composerRoot, payload.replyRestriction), 450);
-      }
+      const getRoot = () => {
+        const current = document.querySelector('[data-testid="tweetTextarea_0"]');
+        return current ? findComposerRoot(current) : document.body;
+      };
+      setTimeout(() => window.__BetterXFeatures.composerExtras.restore(getRoot, payload.extras), 450);
     });
   }
 

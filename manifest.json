@@ -53,6 +53,7 @@
         "src/features/notifications-filter.js",
         "src/features/notification-bubble.js",
         "src/features/new-account-dim.js",
+        "src/features/composer-extras.js",
         "src/features/temp-account-post.js",
         "src/ui/sidebar-editor.js",
         "src/ui/settings-core.js",
