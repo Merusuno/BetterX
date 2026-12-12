@@ -14,6 +14,15 @@
     );
   }
 
+  function isPurpleColor(rgbStr) {
+    const m = (rgbStr || '').match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/);
+    if (!m) return false;
+    const r = parseInt(m[1], 10);
+    const g = parseInt(m[2], 10);
+    const b = parseInt(m[3], 10);
+    return r >= 95 && r <= 165 && g >= 50 && g <= 115 && b >= 175;
+  }
+
   function classifyNotification(article) {
     const text = (article.innerText || '').trim();
     const lower = text.toLowerCase();
@@ -26,6 +35,11 @@
       lower.includes('community note')
     ) {
       return 'community_notes';
+    }
+
+    const firstSvg = article.querySelector('svg');
+    if (firstSvg && isPurpleColor(getComputedStyle(firstSvg).color)) {
+      return 'recommended';
     }
 
     if (
