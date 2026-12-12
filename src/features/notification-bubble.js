@@ -138,5 +138,5 @@
   });
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.notifBubble = { checkBadge, renderBubble, dismissBubble };
+  window.__BetterXFeatures.notifBubble = { checkBadge };
 })();

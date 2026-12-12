@@ -1,7 +1,3 @@
-html[data-bx-probing-more="1"] #layers [data-testid="Dropdown"] {
-  opacity: 0 !important;
-}
-
 [data-bx-hidden="1"] {
   display: none !important;
 }
@@ -398,8 +394,6 @@ html[data-bx-embedded="1"] [data-testid="primaryColumn"] {
   --bx-border: #2f3336;
   --bx-accent: #1d9bf0;
   --bx-accent-soft: rgba(29, 155, 240, 0.12);
-  --bx-switch-off: #3e4144;
-  --bx-switch-knob: #ffffff;
   --bx-shadow: 0 0 15px rgba(255, 255, 255, 0.16), 0 0 3px 1px rgba(255, 255, 255, 0.1);
   --bx-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -412,7 +406,6 @@ html[data-bx-theme="dim"] {
   --bx-text: #f7f9f9;
   --bx-text-muted: #8b98a5;
   --bx-border: #38444d;
-  --bx-switch-off: #536471;
 }
 
 html[data-bx-theme="light"] {
@@ -423,7 +416,6 @@ html[data-bx-theme="light"] {
   --bx-text: #0f1419;
   --bx-text-muted: #536471;
   --bx-border: #eff3f4;
-  --bx-switch-off: #cfd9de;
   --bx-shadow: 0 0 15px rgba(101, 119, 134, 0.2), 0 0 3px 1px rgba(101, 119, 134, 0.15);
 }
 
@@ -436,44 +428,6 @@ html[data-bx-theme="light"] {
 
 .bx-composer-avatar-switchable:hover {
   box-shadow: 0 0 0 2px var(--bx-accent);
-}
-
-.bx-composer-avatar-switchable.is-temp-active {
-  box-shadow: 0 0 0 2.5px var(--bx-accent);
-}
-
-.bx-temp-account-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background-color: var(--bx-accent-soft);
-  color: var(--bx-accent);
-  font-family: var(--bx-font);
-  font-size: 12px;
-  font-weight: 700;
-  width: fit-content;
-}
-
-.bx-temp-account-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--bx-accent);
-  cursor: pointer;
-  padding: 0;
-}
-
-.bx-temp-account-clear svg {
-  width: 12px;
-  height: 12px;
 }
 
 .bx-account-popover {
@@ -816,12 +770,6 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   line-height: 20px;
   font-weight: 700;
   color: var(--bx-text);
-}
-
-.bx-editor-section-count {
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--bx-text-muted);
 }
 
 .bx-dropzone {
@@ -1175,19 +1123,6 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   cursor: pointer;
 }
 
-.bx-second-config {
-  padding: 8px 16px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.bx-preset-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .bx-select-row {
   display: flex;
   align-items: center;
@@ -1251,22 +1186,6 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
 .bx-text-input:focus {
   outline: none;
   border-color: var(--bx-accent);
-}
-
-.bx-primary-btn {
-  padding: 8px 16px;
-  border-radius: 9999px;
-  border: none;
-  background-color: var(--bx-accent);
-  color: #ffffff;
-  font-family: var(--bx-font);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.bx-primary-btn:hover {
-  filter: brightness(0.92);
 }
 
 .bx-status-toast {

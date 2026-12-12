@@ -8,8 +8,6 @@
     cachedHomeTabs: [],
     userMetaMap: new Map(),
     activeView: null,
-    activeTempAccount: null,
-    composerRefs: new Set(),
     listeners: new Set(),
   };
 

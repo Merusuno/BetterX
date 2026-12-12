@@ -2,7 +2,7 @@
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
 
-  let dragState = { itemId: null, fromZone: null };
+  let dragState = { itemId: null };
 
   function clearDropIndicators(panel) {
     if (!panel) return;
@@ -98,7 +98,7 @@
     row.appendChild(eyeBtn);
 
     row.addEventListener('dragstart', (e) => {
-      dragState = { itemId, fromZone: zone };
+      dragState = { itemId };
       row.classList.add('is-dragging');
       if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = 'move';
@@ -108,7 +108,7 @@
 
     row.addEventListener('dragend', () => {
       row.classList.remove('is-dragging');
-      dragState = { itemId: null, fromZone: null };
+      dragState = { itemId: null };
       clearDropIndicators(panel);
     });
 
