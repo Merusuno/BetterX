@@ -416,6 +416,9 @@
       text.className = 'bx-setting-label';
       text.textContent = m.label;
 
+      const radioWrap = document.createElement('span');
+      radioWrap.className = 'bx-radio';
+
       const radio = document.createElement('input');
       radio.type = 'radio';
       radio.name = 'bx-right-mode';
@@ -434,8 +437,15 @@
         rerenderIfOpen();
       });
 
+      const circle = document.createElement('span');
+      circle.className = 'bx-radio-circle';
+      circle.appendChild(cfg.createUiIcon('check'));
+
+      radioWrap.appendChild(radio);
+      radioWrap.appendChild(circle);
+
       row.appendChild(text);
-      row.appendChild(radio);
+      row.appendChild(radioWrap);
       radioGroup.appendChild(row);
     }
     layoutSec.appendChild(radioGroup);
