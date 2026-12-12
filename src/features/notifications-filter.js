@@ -9,15 +9,6 @@
     return location.pathname === '/notifications' || location.pathname.startsWith('/notifications/');
   }
 
-  function isChatPage() {
-    return (
-      location.pathname === '/i/chat' ||
-      location.pathname.startsWith('/i/chat/') ||
-      location.pathname === '/messages' ||
-      location.pathname.startsWith('/messages/')
-    );
-  }
-
   function isPurpleColor(rgbStr) {
     const m = (rgbStr || '').match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/);
     if (!m) return false;
@@ -88,41 +79,9 @@
     }
   }
 
-  function applyChatRecommendedFilter(hideChatRec) {
-    if (!isChatPage() && window.self === window.top) return;
-    const root = document.querySelector('main[role="main"]') || document.body;
-    if (!root) return;
-
-    for (const el of root.querySelectorAll('h1, h2, h3, span, div, p')) {
-      if (el.childElementCount > 0) continue;
-      const txt = (el.innerText || '').trim();
-      const lower = txt.toLowerCase();
-      if (
-        txt === 'おすすめ' ||
-        txt === 'おすすめユーザー' ||
-        lower === 'recommended' ||
-        lower === 'suggested' ||
-        lower === 'suggested users'
-      ) {
-        let block =
-          el.closest('section, aside, [data-testid*="recommend" i], [data-testid*="suggest" i]') ||
-          el.parentElement?.parentElement;
-        if (!block || block === root || block === document.body) continue;
-        if (hideChatRec) {
-          if (block.getAttribute('data-bx-chat-hidden') !== '1') {
-            block.setAttribute('data-bx-chat-hidden', '1');
-          }
-        } else if (block.hasAttribute('data-bx-chat-hidden')) {
-          block.removeAttribute('data-bx-chat-hidden');
-        }
-      }
-    }
-  }
-
   function applyNotificationsFilter() {
     const notifSettings = st.state.settings.notifications || {};
     applyChatShadowStyle(Boolean(notifSettings.hideChatRecommended));
-    applyChatRecommendedFilter(Boolean(notifSettings.hideChatRecommended));
 
     if (!isNotificationsPage()) return;
     const hideCN = Boolean(notifSettings.hideNotifCommunityNotes);

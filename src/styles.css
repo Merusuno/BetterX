@@ -130,8 +130,7 @@ html[data-bx-hide-profile-xmoney="1"] [data-testid="primaryColumn"] [data-bx-pro
   display: none !important;
 }
 
-[data-bx-notif-hidden="1"],
-[data-bx-chat-hidden="1"] {
+[data-bx-notif-hidden="1"] {
   display: none !important;
 }
 
