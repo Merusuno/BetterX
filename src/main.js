@@ -12,6 +12,7 @@
   let scheduledTick = false;
 
   function applyAll() {
+    features.birdLogo.applyBirdLogo();
     features.sidebar.applyNavLayout();
     features.sidebar.applyMoreMenuLayout();
     features.rightSidebar.tagRightSidebarCards();
