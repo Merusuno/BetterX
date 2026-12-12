@@ -2,10 +2,13 @@
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
 
+  const PRESET_DAYS = [0, 7, 30, 90, 180, 365];
+
   function parseViewFromHash() {
     if (location.hash === '#betterx') return 'home';
     if (location.hash === '#betterx/sidebar') return 'sidebar';
     if (location.hash === '#betterx/right') return 'right';
+    if (location.hash === '#betterx/notifications') return 'notifications';
     if (location.hash === '#betterx/profile') return 'profile';
     return null;
   }
@@ -14,8 +17,23 @@
     if (view === 'home') return '#betterx';
     if (view === 'sidebar') return '#betterx/sidebar';
     if (view === 'right') return '#betterx/right';
+    if (view === 'notifications') return '#betterx/notifications';
     if (view === 'profile') return '#betterx/profile';
     return '';
+  }
+
+  function buildSectionHeader(titleText, descText) {
+    const head = document.createElement('div');
+    head.className = 'bx-section-header';
+    const h3 = document.createElement('h3');
+    h3.className = 'bx-section-title';
+    h3.textContent = titleText;
+    const p = document.createElement('p');
+    p.className = 'bx-section-desc';
+    p.textContent = descText;
+    head.appendChild(h3);
+    head.appendChild(p);
+    return head;
   }
 
   function buildPanelHeader(titleText, options = {}) {
@@ -112,6 +130,7 @@
     const pivots = [
       { id: 'sidebar', icon: 'sidebar_customize', title: cfg.t('pivotSidebarTitle'), desc: cfg.t('pivotSidebarDesc') },
       { id: 'right', icon: 'right_panel', title: cfg.t('pivotRightTitle'), desc: cfg.t('pivotRightDesc') },
+      { id: 'notifications', icon: 'notifications_filter', title: cfg.t('pivotNotifTitle'), desc: cfg.t('pivotNotifDesc') },
       { id: 'profile', icon: 'profile_clean', title: cfg.t('pivotProfileTitle'), desc: cfg.t('pivotProfileDesc') },
     ];
 
@@ -219,58 +238,74 @@
 
     const newAccSec = document.createElement('div');
     newAccSec.className = 'bx-section';
-    const nHead = document.createElement('div');
-    nHead.className = 'bx-section-header';
-    nHead.innerHTML = `<h3 class="bx-section-title">${cfg.t('newAccSectionTitle')}</h3><p class="bx-section-desc">${cfg.t('newAccSectionDesc')}</p>`;
-    newAccSec.appendChild(nHead);
+    newAccSec.appendChild(buildSectionHeader(cfg.t('newAccSectionTitle'), cfg.t('newAccSectionDesc')));
 
-    const nCfg = document.createElement('div');
-    nCfg.className = 'bx-second-config';
+    const selectRow = document.createElement('div');
+    selectRow.className = 'bx-select-row';
 
-    const dayChips = document.createElement('div');
-    dayChips.className = 'bx-preset-chips';
-    for (const d of [0, 7, 30, 90, 180, 365]) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `bx-deck-chip${s.newAccountDimDays === d ? ' is-active' : ''}`;
-      chip.textContent = d === 0 ? cfg.t('newAccOff') : cfg.t('newAccDays', d);
-      chip.addEventListener('click', () => {
-        st.saveSettings({ ...st.state.settings, newAccountDimDays: d });
-        rerenderIfOpen();
-      });
-      dayChips.appendChild(chip);
+    const select = document.createElement('select');
+    select.className = 'bx-select';
+    select.setAttribute('data-bx-new-acc-select', '1');
+
+    const currentDays = s.newAccountDimDays || 0;
+    const isCustom = !PRESET_DAYS.includes(currentDays);
+
+    for (const d of PRESET_DAYS) {
+      const opt = document.createElement('option');
+      opt.value = String(d);
+      opt.textContent = d === 0 ? cfg.t('newAccOff') : cfg.t('newAccDays', d);
+      if (!isCustom && currentDays === d) opt.selected = true;
+      select.appendChild(opt);
     }
-    nCfg.appendChild(dayChips);
 
-    const dayInputRow = document.createElement('div');
-    dayInputRow.className = 'bx-custom-url-row';
+    const customOpt = document.createElement('option');
+    customOpt.value = 'custom';
+    customOpt.textContent = cfg.t('newAccCustom');
+    if (isCustom) customOpt.selected = true;
+    select.appendChild(customOpt);
+
+    const customWrap = document.createElement('div');
+    customWrap.className = 'bx-days-input-wrap';
+    customWrap.style.display = isCustom ? 'flex' : 'none';
+
     const dayInput = document.createElement('input');
     dayInput.type = 'number';
-    dayInput.min = '0';
+    dayInput.min = '1';
     dayInput.className = 'bx-text-input';
-    dayInput.value = String(s.newAccountDimDays || 0);
-    dayInput.placeholder = cfg.t('newAccCustomPlaceholder');
-    const dayApply = document.createElement('button');
-    dayApply.type = 'button';
-    dayApply.className = 'bx-primary-btn';
-    dayApply.textContent = cfg.t('applyBtn');
-    dayApply.addEventListener('click', () => {
+    dayInput.value = String(isCustom ? currentDays : 14);
+    dayInput.addEventListener('input', () => {
       const val = Math.max(0, parseInt(dayInput.value, 10) || 0);
       st.saveSettings({ ...st.state.settings, newAccountDimDays: val });
-      rerenderIfOpen();
     });
-    dayInputRow.appendChild(dayInput);
-    dayInputRow.appendChild(dayApply);
-    nCfg.appendChild(dayInputRow);
-    newAccSec.appendChild(nCfg);
+
+    const unit = document.createElement('span');
+    unit.className = 'bx-days-unit';
+    unit.textContent = cfg.t('newAccDaysUnit');
+
+    customWrap.appendChild(dayInput);
+    customWrap.appendChild(unit);
+
+    select.addEventListener('change', () => {
+      if (select.value === 'custom') {
+        customWrap.style.display = 'flex';
+        const val = Math.max(1, parseInt(dayInput.value, 10) || 14);
+        dayInput.value = String(val);
+        st.saveSettings({ ...st.state.settings, newAccountDimDays: val });
+        dayInput.focus();
+      } else {
+        customWrap.style.display = 'none';
+        st.saveSettings({ ...st.state.settings, newAccountDimDays: parseInt(select.value, 10) || 0 });
+      }
+    });
+
+    selectRow.appendChild(select);
+    selectRow.appendChild(customWrap);
+    newAccSec.appendChild(selectRow);
     frag.appendChild(newAccSec);
 
     const rightSec = document.createElement('div');
     rightSec.className = 'bx-section';
-    const rHead = document.createElement('div');
-    rHead.className = 'bx-section-header';
-    rHead.innerHTML = `<h3 class="bx-section-title">${cfg.t('rightSectionTitle')}</h3><p class="bx-section-desc">${cfg.t('rightSectionDesc')}</p>`;
-    rightSec.appendChild(rHead);
+    rightSec.appendChild(buildSectionHeader(cfg.t('rightSectionTitle'), cfg.t('rightSectionDesc')));
 
     for (const item of cfg.RIGHT_ITEMS.filter((i) => i.section === 'right')) {
       const [label, desc] = cfg.t(item.key);
@@ -288,10 +323,7 @@
 
     const layoutSec = document.createElement('div');
     layoutSec.className = 'bx-section';
-    const lHead = document.createElement('div');
-    lHead.className = 'bx-section-header';
-    lHead.innerHTML = `<h3 class="bx-section-title">${cfg.t('rightLayoutTitle')}</h3><p class="bx-section-desc">${cfg.t('rightLayoutDesc')}</p>`;
-    layoutSec.appendChild(lHead);
+    layoutSec.appendChild(buildSectionHeader(cfg.t('rightLayoutTitle'), cfg.t('rightLayoutDesc')));
 
     const radioGroup = document.createElement('div');
     radioGroup.className = 'bx-radio-group';
@@ -333,38 +365,31 @@
     layoutSec.appendChild(radioGroup);
 
     if (s.rightHiddenMode === 'second_timeline') {
-      const secondCfg = document.createElement('div');
-      secondCfg.className = 'bx-second-config';
-
-      const lbl = document.createElement('div');
-      lbl.className = 'bx-setting-desc';
-      lbl.textContent = cfg.t('secondTimelineLabel');
-      secondCfg.appendChild(lbl);
-
-      const chips = document.createElement('div');
-      chips.className = 'bx-preset-chips';
+      const tabRow = document.createElement('div');
+      tabRow.className = 'bx-select-row';
+      const tabSelect = document.createElement('select');
+      tabSelect.className = 'bx-select';
       for (const tab of dual.getAvailableHomeTabs()) {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = `bx-deck-chip${s.secondTimelineTabIndex === tab.index ? ' is-active' : ''}`;
-        chip.textContent = tab.label;
-        chip.addEventListener('click', () => {
-          st.saveSettings({ ...st.state.settings, secondTimelineTabIndex: tab.index });
-          rerenderIfOpen();
-        });
-        chips.appendChild(chip);
+        const opt = document.createElement('option');
+        opt.value = String(tab.index);
+        opt.textContent = tab.label;
+        if (s.secondTimelineTabIndex === tab.index) opt.selected = true;
+        tabSelect.appendChild(opt);
       }
-      secondCfg.appendChild(chips);
-      layoutSec.appendChild(secondCfg);
+      tabSelect.addEventListener('change', () => {
+        st.saveSettings({
+          ...st.state.settings,
+          secondTimelineTabIndex: parseInt(tabSelect.value, 10) || 0,
+        });
+      });
+      tabRow.appendChild(tabSelect);
+      layoutSec.appendChild(tabRow);
     }
     frag.appendChild(layoutSec);
 
     const floatSec = document.createElement('div');
     floatSec.className = 'bx-section';
-    const fHead = document.createElement('div');
-    fHead.className = 'bx-section-header';
-    fHead.innerHTML = `<h3 class="bx-section-title">${cfg.t('floatingSectionTitle')}</h3><p class="bx-section-desc">${cfg.t('floatingSectionDesc')}</p>`;
-    floatSec.appendChild(fHead);
+    floatSec.appendChild(buildSectionHeader(cfg.t('floatingSectionTitle'), cfg.t('floatingSectionDesc')));
 
     for (const item of cfg.RIGHT_ITEMS.filter((i) => i.section === 'floating')) {
       const [label, desc] = cfg.t(item.key);
@@ -378,6 +403,46 @@
       );
     }
     frag.appendChild(floatSec);
+
+    return frag;
+  }
+
+  function buildNotificationsView() {
+    const frag = document.createDocumentFragment();
+    const s = st.state.settings;
+
+    frag.appendChild(
+      buildPanelHeader(cfg.t('pivotNotifTitle'), {
+        showBack: true,
+        onBack: () => openView('home', true),
+        onReset: () => {
+          const def = cfg.createDefaultSettings();
+          st.saveSettings({ ...st.state.settings, notifications: def.notifications });
+          rerenderIfOpen();
+          st.showToast(cfg.t('notifResetToast'));
+        },
+      })
+    );
+
+    const intro = document.createElement('div');
+    intro.className = 'bx-panel-intro';
+    intro.textContent = cfg.t('notifIntro');
+    frag.appendChild(intro);
+
+    const sec = document.createElement('div');
+    sec.className = 'bx-section';
+    for (const item of cfg.NOTIFICATION_ITEMS) {
+      const [label, desc] = cfg.t(item.key);
+      sec.appendChild(
+        buildToggleRow(label, desc, s.notifications[item.key], 'data-bx-notif-key', item.key, (checked) => {
+          st.saveSettings({
+            ...st.state.settings,
+            notifications: { ...st.state.settings.notifications, [item.key]: checked },
+          });
+        })
+      );
+    }
+    frag.appendChild(sec);
 
     return frag;
   }
@@ -410,10 +475,7 @@
 
     const profSec = document.createElement('div');
     profSec.className = 'bx-section';
-    const pHead = document.createElement('div');
-    pHead.className = 'bx-section-header';
-    pHead.innerHTML = `<h3 class="bx-section-title">${cfg.t('profileSectionTitle')}</h3><p class="bx-section-desc">${cfg.t('profileSectionDesc')}</p>`;
-    profSec.appendChild(pHead);
+    profSec.appendChild(buildSectionHeader(cfg.t('profileSectionTitle'), cfg.t('profileSectionDesc')));
 
     for (const item of cfg.PROFILE_ITEMS) {
       const [label, desc] = cfg.t(item.key);
@@ -430,10 +492,7 @@
 
     const compSec = document.createElement('div');
     compSec.className = 'bx-section';
-    const cHead = document.createElement('div');
-    cHead.className = 'bx-section-header';
-    cHead.innerHTML = `<h3 class="bx-section-title">${cfg.t('composerSectionTitle')}</h3><p class="bx-section-desc">${cfg.t('composerSectionDesc')}</p>`;
-    compSec.appendChild(cHead);
+    compSec.appendChild(buildSectionHeader(cfg.t('composerSectionTitle'), cfg.t('composerSectionDesc')));
 
     compSec.appendChild(
       buildToggleRow(
@@ -537,6 +596,7 @@
       if (view === 'home') panel.appendChild(buildHomeView(isSingleColumn));
       else if (view === 'sidebar') panel.appendChild(buildSidebarEditorView(panel));
       else if (view === 'right') panel.appendChild(buildRightSidebarView());
+      else if (view === 'notifications') panel.appendChild(buildNotificationsView());
       else if (view === 'profile') panel.appendChild(buildProfileView());
     }
   }

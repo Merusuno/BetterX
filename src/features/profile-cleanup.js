@@ -1,26 +1,32 @@
 (() => {
+  function isProfileSubListPage() {
+    return /\/(followers|following|verified_followers|subscribers|lists|communities|topics)(\/|$)/.test(
+      location.pathname
+    );
+  }
+
   function cleanProfileElements() {
     const primary = document.querySelector('[data-testid="primaryColumn"]');
     if (!primary) return;
 
     const userName = primary.querySelector('[data-testid="UserName"]');
-    if (userName) {
-      for (const el of userName.querySelectorAll('a, button')) {
-        const href = (el.getAttribute('href') || '').toLowerCase();
-        const txt = (el.innerText || '').trim().toLowerCase();
-        if (
-          href.startsWith('/i/premium_sign_up') ||
-          href.startsWith('/i/verified-choose') ||
-          txt === 'get verified' ||
-          txt === '認証される' ||
-          txt === '認証を受ける'
-        ) {
-          el.setAttribute('data-bx-profile-el', 'get-verified');
-        }
+    if (!userName) return;
+
+    for (const el of userName.querySelectorAll('a, button')) {
+      const href = (el.getAttribute('href') || '').toLowerCase();
+      const txt = (el.innerText || '').trim().toLowerCase();
+      if (
+        href.startsWith('/i/premium_sign_up') ||
+        href.startsWith('/i/verified-choose') ||
+        txt === 'get verified' ||
+        txt === '認証される' ||
+        txt === '認証を受ける'
+      ) {
+        el.setAttribute('data-bx-profile-el', 'verify');
       }
     }
 
-    const candidates = primary.querySelectorAll('div[role="status"], aside, div[data-testid], div');
+    const candidates = primary.querySelectorAll('div[role="status"], aside, section > div > div > div');
     for (const el of candidates) {
       if (el.hasAttribute('data-bx-profile-el')) continue;
       if (el.childElementCount > 6) continue;
@@ -37,7 +43,7 @@
       ) {
         const parentHasSame = el.parentElement && (el.parentElement.innerText || '').trim() === txt;
         if (!parentHasSame) {
-          el.setAttribute('data-bx-profile-el', 'not-verified-banner');
+          el.setAttribute('data-bx-profile-el', 'verify');
         }
       }
     }
@@ -47,6 +53,41 @@
     );
     for (const el of moneyEls) {
       el.setAttribute('data-bx-profile-el', 'xmoney');
+    }
+
+    if (!isProfileSubListPage()) {
+      const cells = Array.from(primary.querySelectorAll('[data-testid="cellInnerDiv"]'));
+      let inWhoToFollow = false;
+      for (const cell of cells) {
+        const h2 = (cell.querySelector('h2')?.innerText || '').trim();
+        const lowerH2 = h2.toLowerCase();
+        const hasUserCell = !!cell.querySelector('[data-testid="UserCell"]');
+        const hasConnectLink = !!cell.querySelector('a[href*="/i/connect_people"]');
+
+        if (
+          lowerH2.includes('who to follow') ||
+          lowerH2.includes('you might like') ||
+          h2.includes('おすすめユーザー') ||
+          h2.includes('おすすめアカウント')
+        ) {
+          inWhoToFollow = true;
+          cell.setAttribute('data-bx-profile-el', 'who-to-follow');
+          continue;
+        }
+
+        if (inWhoToFollow) {
+          if (hasUserCell || hasConnectLink) {
+            cell.setAttribute('data-bx-profile-el', 'who-to-follow');
+            if (hasConnectLink) inWhoToFollow = false;
+          } else {
+            inWhoToFollow = false;
+          }
+        } else if (hasUserCell || hasConnectLink) {
+          if (!cell.querySelector('article[data-testid="tweet"]')) {
+            cell.setAttribute('data-bx-profile-el', 'who-to-follow');
+          }
+        }
+      }
     }
   }
 

@@ -102,18 +102,22 @@ html[data-bx-hide-dm-drawer="1"] [data-testid="chat-drawer-main"] {
   display: none !important;
 }
 
-html[data-bx-hide-profile-get-verified="1"] [data-testid="UserName"] a[href^="/i/premium_sign_up"],
-html[data-bx-hide-profile-get-verified="1"] [data-testid="UserName"] a[href^="/i/verified-choose"],
-html[data-bx-hide-profile-get-verified="1"] [data-testid="primaryColumn"] [data-bx-profile-el="get-verified"] {
+html[data-bx-hide-profile-verify="1"] [data-testid="UserName"] a[href^="/i/premium_sign_up"],
+html[data-bx-hide-profile-verify="1"] [data-testid="UserName"] a[href^="/i/verified-choose"],
+html[data-bx-hide-profile-verify="1"] [data-testid="primaryColumn"] [data-bx-profile-el="verify"] {
   display: none !important;
 }
 
-html[data-bx-hide-profile-not-verified="1"] [data-testid="primaryColumn"] [data-bx-profile-el="not-verified-banner"] {
+html[data-bx-hide-profile-who-to-follow="1"] [data-testid="primaryColumn"] [data-bx-profile-el="who-to-follow"] {
   display: none !important;
 }
 
 html[data-bx-hide-profile-xmoney="1"] [data-testid="primaryColumn"] a[href^="/i/money"],
 html[data-bx-hide-profile-xmoney="1"] [data-testid="primaryColumn"] [data-bx-profile-el="xmoney"] {
+  display: none !important;
+}
+
+[data-bx-notif-hidden="1"] {
   display: none !important;
 }
 
@@ -1012,9 +1016,52 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   gap: 8px;
 }
 
-.bx-custom-url-row {
+.bx-select-row {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 12px;
+}
+
+.bx-select {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 36px 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--bx-border);
+  background-color: var(--bx-bg);
+  color: var(--bx-text);
+  font-family: var(--bx-font);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--bx-text-muted) 50%), linear-gradient(135deg, var(--bx-text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.bx-select:focus {
+  outline: none;
+  border-color: var(--bx-accent);
+}
+
+.bx-days-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bx-days-input-wrap .bx-text-input {
+  width: 84px;
+  flex: 0 0 auto;
+}
+
+.bx-days-unit {
+  font-size: 13px;
+  color: var(--bx-text-muted);
+  white-space: nowrap;
 }
 
 .bx-text-input {
