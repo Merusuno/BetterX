@@ -68,7 +68,9 @@
 
   st.onStateChange(() => {
     applyAll();
-    ui.settings.rerenderIfOpen();
+    if (!document.activeElement?.matches('#betterx-settings-panel .bx-text-input')) {
+      ui.settings.rerenderIfOpen();
+    }
   });
 
   window.addEventListener('popstate', scheduleTick);
