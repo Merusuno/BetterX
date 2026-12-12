@@ -164,6 +164,10 @@ html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-
   max-width: 100% !important;
 }
 
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) [data-testid="primaryColumn"] div:has(> section[role="region"]) {
+  max-width: 100% !important;
+}
+
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-bx-page="settings"]) [data-testid="primaryColumn"] article[data-testid="tweet"] {
   padding-left: 12px !important;
   padding-right: 12px !important;
