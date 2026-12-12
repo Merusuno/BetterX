@@ -214,6 +214,11 @@ html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"]:not([data-
   opacity: 1;
 }
 
+.bx-notif-bubble-item svg {
+  width: 15px;
+  height: 15px;
+}
+
 .bx-notif-bubble-item {
   display: inline-flex;
   align-items: center;

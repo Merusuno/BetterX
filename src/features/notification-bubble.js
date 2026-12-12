@@ -1,29 +1,8 @@
 (() => {
+  const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
   let hideTimer = null;
   let shownForCountsKey = '';
-
-  function captureTweetActionIcon(testId) {
-    const svg = document.querySelector(`[data-testid="${testId}"] svg`);
-    if (!svg) return null;
-    const clone = svg.cloneNode(true);
-    clone.removeAttribute('class');
-    clone.style.width = '15px';
-    clone.style.height = '15px';
-    clone.style.fill = 'currentColor';
-    return clone;
-  }
-
-  function captureProfileIcon() {
-    const svg = document.querySelector('a[data-testid="AppTabBar_Profile_Link"] svg');
-    if (!svg) return null;
-    const clone = svg.cloneNode(true);
-    clone.removeAttribute('class');
-    clone.style.width = '15px';
-    clone.style.height = '15px';
-    clone.style.fill = 'currentColor';
-    return clone;
-  }
 
   function dismissBubble() {
     const existing = document.getElementById('betterx-notif-bubble');
@@ -38,10 +17,10 @@
     if (!anchor) return;
 
     const entries = [
-      { key: 'like', count: counts.like || 0, icon: () => captureTweetActionIcon('like') },
-      { key: 'reply', count: counts.reply || 0, icon: () => captureTweetActionIcon('reply') },
-      { key: 'retweet', count: counts.retweet || 0, icon: () => captureTweetActionIcon('retweet') },
-      { key: 'follow', count: counts.follow || 0, icon: () => captureProfileIcon() },
+      { key: 'like', count: counts.like || 0, icon: 'act_like' },
+      { key: 'reply', count: counts.reply || 0, icon: 'act_reply' },
+      { key: 'retweet', count: counts.retweet || 0, icon: 'act_retweet' },
+      { key: 'follow', count: counts.follow || 0, icon: 'act_follow' },
     ].filter((e) => e.count > 0);
 
     if (entries.length === 0) return;
@@ -64,8 +43,7 @@
     for (const entry of entries) {
       const item = document.createElement('span');
       item.className = 'bx-notif-bubble-item';
-      const svg = entry.icon();
-      if (svg) item.appendChild(svg);
+      item.appendChild(cfg.createUiIcon(entry.icon));
       const num = document.createElement('span');
       num.textContent = String(entry.count);
       item.appendChild(num);
