@@ -59,6 +59,27 @@
     return 'other';
   }
 
+  function parseCount(text) {
+    const m = text.match(/(\d[\d,]*(?:\.\d+)?)\s*([KM万])?/i);
+    if (!m) return 0;
+    const unit = { K: 1e3, M: 1e6, '万': 1e4 }[(m[2] || '').toUpperCase()] || 1;
+    return Math.round(Number(m[1].replace(/,/g, '')) * unit);
+  }
+
+  function countPeople(item, notifications) {
+    const notification = notifications[item.content?.notification?.id];
+    if (!notification) return 1;
+    if (String(item.clientEventInfo?.element || '').startsWith('user_')) return 1;
+    const names = notification.message?.entities || [];
+    let text = notification.message?.text || '';
+    for (const e of [...names].sort((a, b) => b.fromIndex - a.fromIndex)) {
+      text = `${text.slice(0, e.fromIndex)} ${text.slice(e.toIndex)}`;
+    }
+    const number = parseCount(text);
+    const users = notification.template?.aggregateUserActionsV1?.fromUsers?.length || 0;
+    return Math.max(1, users, names.length + number);
+  }
+
   function countUnreadNotifications(json) {
     const instructions = json?.timeline?.instructions || [];
     const notifications = json?.globalObjects?.notifications || {};
@@ -72,7 +93,8 @@
       const item = entry.content?.item;
       if (!item?.content || Number(entry.sortIndex) <= readIndex) continue;
       const kind = classifyNotificationEntry(item, notifications);
-      counts[kind] = (counts[kind] || 0) + 1;
+      const hasPeople = kind === 'like' || kind === 'retweet' || kind === 'follow';
+      counts[kind] = (counts[kind] || 0) + (hasPeople ? countPeople(item, notifications) : 1);
     }
     return counts;
   }
