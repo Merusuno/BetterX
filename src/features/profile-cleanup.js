@@ -6,7 +6,7 @@
   }
 
   function cleanProfileEditImagine() {
-    if (location.pathname !== '/settings/profile') return;
+    if (!location.pathname.startsWith('/settings/profile')) return;
     const layers = document.getElementById('layers');
     if (!layers) return;
 
@@ -17,19 +17,26 @@
       }
     }
 
-    for (const el of layers.querySelectorAll('div')) {
-      if (el.hasAttribute('data-bx-profile-el')) continue;
-      if (el.childElementCount > 6) continue;
+    const leaf = Array.from(layers.querySelectorAll('span, div')).find((el) => {
+      if (el.childElementCount > 0) return false;
       const txt = (el.innerText || '').trim();
-      if (txt.length < 8 || txt.length > 160) continue;
       const lower = txt.toLowerCase();
-      if (
-        (lower.includes('imagine') || txt.includes('Imagineで画像を編集')) &&
-        el.querySelector('button')
-      ) {
-        const parentSame = el.parentElement && (el.parentElement.innerText || '').trim() === txt;
-        if (!parentSame) el.setAttribute('data-bx-profile-el', 'imagine');
+      return txt.includes('Imagineで画像を編集') || lower.includes('edit image with imagine');
+    });
+
+    if (leaf) {
+      let target = leaf;
+      let p = leaf.parentElement;
+      for (let i = 0; i < 6 && p && p !== layers; i++) {
+        const hasProtected = !!p.querySelector(
+          'button[aria-label*="プロフィール画像"], button[aria-label*="バナー"], button[aria-label*="photo" i], button[aria-label*="banner" i], input[type="file"]'
+        );
+        if (hasProtected) break;
+        target = p;
+        if (p.querySelector('button')) break;
+        p = p.parentElement;
       }
+      target.setAttribute('data-bx-profile-el', 'imagine');
     }
   }
 
