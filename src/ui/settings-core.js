@@ -243,6 +243,7 @@
             newAccountExcludeFollowing: def.newAccountExcludeFollowing,
             newAccountExcludeFollowers: def.newAccountExcludeFollowers,
             newAccountKeywords: def.newAccountKeywords,
+            showVideoDownload: def.showVideoDownload,
           });
           st.showToast(cfg.t('rightResetToast'));
         },
@@ -374,6 +375,16 @@
     }
 
     frag.appendChild(newAccSec);
+
+    const videoSec = document.createElement('div');
+    videoSec.className = 'bx-section';
+    const [videoLabel, videoDesc] = cfg.t('showVideoDownload');
+    videoSec.appendChild(
+      buildToggleRow(videoLabel, videoDesc, s.showVideoDownload, 'data-bx-video-download', '1', (checked) => {
+        st.saveSettings({ ...st.state.settings, showVideoDownload: checked });
+      })
+    );
+    frag.appendChild(videoSec);
 
     const rightSec = document.createElement('div');
     rightSec.className = 'bx-section';

@@ -124,6 +124,7 @@
       dropHint: 'ここにドラッグして項目を移動できます',
       settingsLockedToast: '設定とプライバシーは常に表示されます',
       saveFailedToast: '設定を保存できませんでした',
+      showVideoDownload: ['動画のダウンロードボタンを表示', '動画やGIFにカーソルを合わせると、右上にダウンロードボタンを表示します。'],
       downloadVideo: '動画をダウンロード',
       videoDownloadFailedToast: '動画をダウンロードできませんでした',
       sidebarResetToast: 'サイドバー設定をデフォルトに戻しました',
@@ -212,6 +213,7 @@
       dropHint: 'Drag items here to move them',
       settingsLockedToast: 'Settings and privacy is always visible',
       saveFailedToast: 'Could not save settings',
+      showVideoDownload: ['Show video download button', 'Show a download button at the top right when hovering over videos and GIFs.'],
       downloadVideo: 'Download video',
       videoDownloadFailedToast: 'Could not download the video',
       sidebarResetToast: 'Sidebar settings reset to defaults',
@@ -597,6 +599,7 @@
       newAccountExcludeFollowing: true,
       newAccountExcludeFollowers: true,
       newAccountKeywords: '',
+      showVideoDownload: true,
       useBirdLogo: false,
       composerAccountSwitcher: true,
     };
@@ -703,6 +706,8 @@
           : base.newAccountExcludeFollowers,
       newAccountKeywords:
         typeof raw.newAccountKeywords === 'string' ? raw.newAccountKeywords : base.newAccountKeywords,
+      showVideoDownload:
+        typeof raw.showVideoDownload === 'boolean' ? raw.showVideoDownload : base.showVideoDownload,
       useBirdLogo: typeof raw.useBirdLogo === 'boolean' ? raw.useBirdLogo : base.useBirdLogo,
       composerAccountSwitcher:
         typeof raw.composerAccountSwitcher === 'boolean'
