@@ -19,7 +19,7 @@
   function applyVideoDownload() {
     for (const player of document.querySelectorAll('[data-testid="videoPlayer"]')) {
       const existing = player.querySelector('.bx-video-download');
-      if (!getVideoUrl(player)) {
+      if (!st.state.settings.showVideoDownload || !getVideoUrl(player)) {
         existing?.remove();
         continue;
       }
