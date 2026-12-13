@@ -22,6 +22,7 @@
     features.notificationsFilter.applyNotificationsFilter();
     features.notifBubble.checkBadge();
     features.newAccountDim.applyNewAccountDimming();
+    features.videoDownload.applyVideoDownload();
     features.dualTimeline.scanHomeTimelineTabs();
     features.dualTimeline.ensureSecondTimelinePane();
     features.tempAccountPost.enhanceComposerAvatars();

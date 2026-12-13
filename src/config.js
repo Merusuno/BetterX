@@ -57,6 +57,9 @@
       ['path', { d: 'M20 12a8 8 0 1 1-2.3-5.7', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }],
       ['polyline', { points: '20,4 20,9 15,9', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
     ],
+    download: [
+      ['path', { d: 'M12 4v11M7 10.5l5 5 5-5M5 20h14', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
+    ],
     bird: [
       ['path', { d: 'M22 5.8c-.7.3-1.5.5-2.3.6.8-.5 1.5-1.3 1.8-2.2-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.6 11.6 0 0 1 3.4 4.6a4.1 4.1 0 0 0 1.3 5.5c-.7 0-1.3-.2-1.9-.5v.1a4.1 4.1 0 0 0 3.3 4c-.6.2-1.2.2-1.8.1a4.1 4.1 0 0 0 3.8 2.8A8.2 8.2 0 0 1 2 18.4 11.6 11.6 0 0 0 8.3 20.2c7.5 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2.2z', fill: '#1d9bf0' }],
     ],
@@ -121,6 +124,8 @@
       dropHint: 'ここにドラッグして項目を移動できます',
       settingsLockedToast: '設定とプライバシーは常に表示されます',
       saveFailedToast: '設定を保存できませんでした',
+      downloadVideo: '動画をダウンロード',
+      videoDownloadFailedToast: '動画をダウンロードできませんでした',
       sidebarResetToast: 'サイドバー設定をデフォルトに戻しました',
       rightResetToast: 'タイムライン・右サイドバー設定をデフォルトに戻しました',
       notifResetToast: '通知・チャット設定をデフォルトに戻しました',
@@ -207,6 +212,8 @@
       dropHint: 'Drag items here to move them',
       settingsLockedToast: 'Settings and privacy is always visible',
       saveFailedToast: 'Could not save settings',
+      downloadVideo: 'Download video',
+      videoDownloadFailedToast: 'Could not download the video',
       sidebarResetToast: 'Sidebar settings reset to defaults',
       rightResetToast: 'Timeline & right sidebar settings reset to defaults',
       notifResetToast: 'Notification & chat settings reset to defaults',

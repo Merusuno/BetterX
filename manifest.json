@@ -5,6 +5,7 @@
   "description": "Customize X sidebars, dual timelines, profile clutter, new-account dimming, and temporary composer account switching.",
   "permissions": [
     "storage",
+    "downloads",
     "declarativeNetRequest"
   ],
   "host_permissions": [
@@ -61,6 +62,7 @@
         "src/features/notifications-filter.js",
         "src/features/notification-bubble.js",
         "src/features/new-account-dim.js",
+        "src/features/video-download.js",
         "src/features/composer-extras.js",
         "src/features/composer-media.js",
         "src/features/temp-account-post.js",

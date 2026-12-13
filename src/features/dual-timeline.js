@@ -34,6 +34,7 @@
     const tickEmbedded = () => {
       st.syncTheme();
       window.__BetterXFeatures.newAccountDim.applyNewAccountDimming();
+      window.__BetterXFeatures.videoDownload.applyVideoDownload();
 
       hideEmbeddedHomeHeader();
 

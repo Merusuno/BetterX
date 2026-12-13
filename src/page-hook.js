@@ -32,6 +32,15 @@
     }
   }
 
+  function extractVideos(obj, out) {
+    if (!obj || typeof obj !== 'object') return;
+    const best = obj.video_info?.variants
+      ?.filter((v) => v.content_type === 'video/mp4')
+      .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
+    if (best && obj.media_url_https) out[obj.media_url_https] = best.url;
+    for (const v of Object.values(obj)) extractVideos(v, out);
+  }
+
   function classifyNotificationEntry(item, notifications) {
     const element = String(item.clientEventInfo?.element || '').toLowerCase();
     const icon = String(notifications[item.content?.notification?.id]?.icon?.id || '').toLowerCase();
@@ -139,10 +148,19 @@
       return;
     }
     if (url.includes('/i/api/graphql/') || url.includes('/i/api/2/')) {
-      if (!text.includes('created_at')) return;
+      const wantsUserMeta = text.includes('created_at');
+      const hasVideo = text.includes('"video_info"');
+      if (!wantsUserMeta && !hasVideo) return;
       try {
+        const json = JSON.parse(text);
+        if (hasVideo) {
+          const videos = {};
+          extractVideos(json, videos);
+          window.dispatchEvent(new CustomEvent('bx:videos', { detail: videos }));
+        }
+        if (!wantsUserMeta) return;
         const out = {};
-        extractUserMeta(JSON.parse(text), out, 0);
+        extractUserMeta(json, out, 0);
         if (Object.keys(out).length > 0) {
           window.dispatchEvent(new CustomEvent('bx:user-meta', { detail: out }));
         }
