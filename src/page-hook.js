@@ -41,6 +41,8 @@
     for (const v of Object.values(obj)) extractVideos(v, out);
   }
 
+  const RECOMMENDED = /recommend|magic_rec/;
+
   function classifyNotificationEntry(item, notifications) {
     const element = String(item.clientEventInfo?.element || '').toLowerCase();
     const icon = String(notifications[item.content?.notification?.id]?.icon?.id || '').toLowerCase();
@@ -48,10 +50,21 @@
     if (element.includes('liked') || icon.includes('heart')) return 'like';
     if (element.includes('retweeted') || icon.includes('retweet')) return 'retweet';
     if (element.includes('followed_you') || icon.includes('person')) return 'follow';
-    if (/recommend|magic_rec/.test(`${element} ${icon}`)) return 'recommended';
+    if (RECOMMENDED.test(`${element} ${icon}`)) return 'recommended';
     if (item.content?.tweet || /replied|mention|quoted/.test(element)) return 'reply';
     return 'other';
   }
+
+  // X's own notification type is only reachable through React props, which content scripts cannot see.
+  window.addEventListener('bx:tag-notifs', () => {
+    for (const article of document.querySelectorAll('article[data-testid="notification"]')) {
+      let fiber = article[Object.keys(article).find((key) => key.startsWith('__reactFiber$'))];
+      while (fiber && !fiber.memoizedProps?.entry) fiber = fiber.return;
+      const entry = fiber?.memoizedProps.entry;
+      const type = `${entry?.itemMetadata?.clientEventInfo?.element} ${entry?.content?.icon}`;
+      article.toggleAttribute('data-bx-notif-recommended', RECOMMENDED.test(type.toLowerCase()));
+    }
+  });
 
   function parseCount(text) {
     const m = text.match(/(\d[\d,]*(?:\.\d+)?)\s*([KM万])?/i);

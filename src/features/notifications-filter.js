@@ -9,15 +9,6 @@
     return location.pathname === '/notifications' || location.pathname.startsWith('/notifications/');
   }
 
-  function isPurpleColor(rgbStr) {
-    const m = (rgbStr || '').match(/rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)/);
-    if (!m) return false;
-    const r = parseInt(m[1], 10);
-    const g = parseInt(m[2], 10);
-    const b = parseInt(m[3], 10);
-    return r >= 95 && r <= 165 && g >= 50 && g <= 115 && b >= 175;
-  }
-
   function classifyNotification(article) {
     let text = article.innerText || '';
     for (const quoted of article.querySelectorAll('[data-testid="tweetText"]')) {
@@ -36,12 +27,8 @@
       return 'community_notes';
     }
 
-    const firstSvg = article.querySelector('svg');
-    if (firstSvg && isPurpleColor(getComputedStyle(firstSvg).color)) {
-      return 'recommended';
-    }
-
     if (
+      article.hasAttribute('data-bx-notif-recommended') ||
       text.includes('おすすめのポスト') ||
       text.includes('の人気ポスト') ||
       text.includes('見逃した可能性') ||
@@ -90,6 +77,7 @@
     const articles = document.querySelectorAll(
       '[data-testid="primaryColumn"] article[data-testid="notification"]'
     );
+    window.dispatchEvent(new CustomEvent('bx:tag-notifs'));
     for (const article of articles) {
       const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
       const kind = classifyNotification(article);
