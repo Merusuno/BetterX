@@ -1,129 +1,346 @@
 (() => {
+  const PROFILE_EL_ATTR = 'data-bx-profile-el';
+  const PRIMARY_ATTR = 'data-bx-primary-column';
+
+  const RESERVED_ROOTS = new Set([
+    'home', 'explore', 'notifications', 'settings', 'search', 'search-advanced',
+    'compose', 'i', 'messages', 'follower_requests', 'account', 'login', 'signup',
+    'logout', 'tos', 'privacy', 'download', 'jobs', 'verified', 'premium',
+    'bookmarks', 'lists', 'communities', 'grok', 'history', 'calls', 'money',
+    'analytics', 'business', 'ads', 'spaces', 'events', 'articles', 'intent',
+    'share', 'oauth', 'notifications', 'home', 'explore',
+  ]);
+
+  const VERIFY_HREF_RE =
+    /^(?:https?:\/\/(?:www\.)?(?:x|twitter)\.com)?\/i\/(?:premium_sign_up|premium|verified-choose|verified)(?:[/?#]|$)/i;
+  const VERIFY_LABEL_RE =
+    /^(get verified|get premium|認証される|認証を受ける|認証する|認証を取得|認証をリクエスト|プレミアムに登録する|プレミアムに登録)$/i;
+  const VERIFY_PROMO_RE =
+    /(aren[’'`]?t verified|not verified yet|you[’'`]?re not verified|get verified (?:for|like|to)|get premium like|まだ認証されていません|認証されていません|認証されていない|認証を取得して|認証を受けて|認証を完了して)/i;
+  const WHO_TITLE_RE =
+    /(who to follow|you might like|suggested for you|suggested accounts|suggestions for you|people you may know|おすすめユーザー|おすすめアカウント|おすすめのユーザー|知り合いかも|フォローをおすすめ|フォローすることをおすすめ)/i;
+
+  const marked = new Map();
+  let currentMarks = null;
+
+  function normalizeText(value) {
+    return String(value || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function getPrimary() {
+    const viaDom = window.__BetterXD?.getPrimaryColumn?.();
+    const primary =
+      viaDom ||
+      document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector('main[role="main"]') ||
+      document.querySelector('main') ||
+      null;
+    if (primary && primary.getAttribute(PRIMARY_ATTR) === null) {
+      primary.setAttribute(PRIMARY_ATTR, '');
+    }
+    return primary;
+  }
+
   function isProfileSubListPage() {
     return /\/(followers|following|verified_followers|subscribers|lists|communities|topics)(\/|$)/.test(
       location.pathname
     );
   }
 
+  function isProfileRoute() {
+    const match = location.pathname.match(/^\/([^/?#]+)(?:\/|$)/);
+    if (!match) return false;
+    let first = match[1];
+    try {
+      first = decodeURIComponent(first);
+    } catch {}
+    if (RESERVED_ROOTS.has(first.toLowerCase())) return false;
+    return true;
+  }
+
+  function hasProfileHeader(primary) {
+    if (primary.querySelector('[data-testid="UserName"]')) return true;
+    const h1 = primary.querySelector('h1');
+    if (h1 && !h1.closest('article, [role="article"]')) return true;
+    return !!primary.querySelector('a[href$="/header_photo"], a[href$="/photo"]');
+  }
+
+  function isProfilePage(primary) {
+    if (!primary) return false;
+    if (!isProfileRoute()) return false;
+    return hasProfileHeader(primary);
+  }
+
+  function mark(el, value) {
+    if (el && el.nodeType === 1 && currentMarks) currentMarks.set(el, value);
+  }
+
+  function isImagineEditText(txt) {
+    if (!txt || txt.length > 80) return false;
+    if (!txt.includes('imagine')) return false;
+    return /(edit|編集|画像|banner|photo|picture)/i.test(txt);
+  }
+
   function cleanProfileEditImagine() {
     if (!location.pathname.startsWith('/settings/profile')) return;
     const layers = document.getElementById('layers');
-    if (!layers) return;
+    const scopeList = [];
+    if (layers) scopeList.push(layers);
+    for (const dialog of document.querySelectorAll('dialog, [role="dialog"], [role="alertdialog"]')) {
+      if (!scopeList.includes(dialog)) scopeList.push(dialog);
+    }
+    scopeList.push(document);
 
-    for (const btn of layers.querySelectorAll('button, a, div[role="button"]')) {
-      const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
-      if (aria.includes('imagine')) {
-        btn.setAttribute('data-bx-profile-el', 'imagine');
+    const skip = (el) => !!el.closest('nav, [data-app-frame-nav], #betterx-settings-panel');
+    const seen = new Set();
+    for (const scope of scopeList) {
+      for (const el of scope.querySelectorAll(
+        'button, a, [role="button"], [role="menuitem"], [role="option"]'
+      )) {
+        if (seen.has(el) || skip(el)) continue;
+        seen.add(el);
+        const aria = normalizeText(el.getAttribute('aria-label'));
+        const title = normalizeText(el.getAttribute('title'));
+        const txt = normalizeText(el.innerText || el.textContent || '');
+        if (
+          aria.includes('imagine') ||
+          title.includes('imagine') ||
+          (txt.includes('imagine') && /(edit|編集|画像|banner|photo|picture)/i.test(txt))
+        ) {
+          mark(el, 'imagine');
+        }
       }
     }
 
-    const leaf = Array.from(layers.querySelectorAll('span, div')).find((el) => {
-      if (el.childElementCount > 0) return false;
-      const txt = (el.innerText || '').trim();
-      const lower = txt.toLowerCase();
-      return txt.includes('Imagineで画像を編集') || lower.includes('edit image with imagine');
-    });
-
-    if (leaf) {
-      let target = leaf;
-      let p = leaf.parentElement;
-      for (let i = 0; i < 6 && p && p !== layers; i++) {
-        const hasProtected = !!p.querySelector(
-          'button[aria-label*="プロフィール画像"], button[aria-label*="バナー"], button[aria-label*="photo" i], button[aria-label*="banner" i], input[type="file"]'
+    const leafSeen = new Set();
+    for (const scope of scopeList) {
+      for (const el of scope.querySelectorAll(
+        'span, div, p, button, a, [role="button"], [role="menuitem"], [role="option"]'
+      )) {
+        if (el.childElementCount > 0 || seen.has(el) || skip(el)) continue;
+        const txt = normalizeText(el.innerText || el.textContent || '');
+        if (!isImagineEditText(txt) || leafSeen.has(el)) continue;
+        leafSeen.add(el);
+        const clickable = el.closest(
+          'button, a, [role="button"], [role="menuitem"], [role="option"], [role="tab"]'
         );
-        if (hasProtected) break;
-        target = p;
-        if (p.querySelector('button')) break;
-        p = p.parentElement;
+        if (clickable) {
+          if (!skip(clickable)) mark(clickable, 'imagine');
+          continue;
+        }
+        let target = el;
+        let parent = el.parentElement;
+        const stopAt = layers || el.closest('dialog, [role="dialog"]') || document.body;
+        for (let i = 0; i < 6 && parent && parent !== stopAt && parent !== document.body; i++) {
+          const hasProtected = !!parent.querySelector(
+            'button[aria-label*="プロフィール画像"], button[aria-label*="ヘッダー画像"], button[aria-label*="banner" i], button[aria-label*="photo" i], button[aria-label*="picture" i], input[type="file"]'
+          );
+          if (hasProtected) break;
+          target = parent;
+          if (parent.querySelector('button')) break;
+          parent = parent.parentElement;
+        }
+        mark(target, 'imagine');
       }
-      target.setAttribute('data-bx-profile-el', 'imagine');
+    }
+  }
+
+  function markVerify(primary) {
+    for (const el of primary.querySelectorAll('a[href], button, [role="button"]')) {
+      if (el.closest('article, [role="article"]')) continue;
+      const href = (el.getAttribute('href') || '').toLowerCase();
+      const txt = normalizeText(el.innerText || el.textContent || '');
+      const aria = normalizeText(el.getAttribute('aria-label'));
+      if (
+        VERIFY_HREF_RE.test(href) ||
+        VERIFY_LABEL_RE.test(txt) ||
+        VERIFY_LABEL_RE.test(aria)
+      ) {
+        mark(el, 'verify');
+      }
+    }
+
+    for (const el of primary.querySelectorAll('div, section, aside, [role="status"], [role="region"]')) {
+      if (el.closest('article, [role="article"]')) continue;
+      if (el.querySelector('article, [role="article"]')) continue;
+      if (el.childElementCount > 16) continue;
+      const txt = normalizeText(el.innerText || el.textContent || '');
+      if (txt.length < 10 || txt.length > 420) continue;
+      if (!VERIFY_PROMO_RE.test(txt)) continue;
+      if (!el.querySelector('a[href*="/i/premium"], a[href*="/i/verified"], button, [role="button"]')) continue;
+      const parent = el.parentElement;
+      if (parent && normalizeText(parent.innerText || parent.textContent || '') === txt) continue;
+      mark(el, 'verify');
+    }
+  }
+
+  function markMoney(primary) {
+    for (const el of primary.querySelectorAll('a[href], button, [role="button"], [role="link"]')) {
+      if (el.closest('article, [role="article"]')) continue;
+      const href = (el.getAttribute('href') || '').toLowerCase();
+      const aria = normalizeText(el.getAttribute('aria-label'));
+      const txt = normalizeText(el.innerText || el.textContent || '');
+      const testid = (el.getAttribute('data-testid') || '').toLowerCase();
+      const hasMoneyIcon = !!el.querySelector('[data-icon="icon-xmoney"]');
+      const isMoneyHref =
+        /^(?:https?:\/\/(?:www\.)?(?:x|twitter)\.com)?\/i\/(?:money|xpayments)(?:[/?#]|$)/i.test(href);
+      const isMoneyAria = /(money|マネー)/i.test(aria) && !aria.includes('@');
+      const isMoneyText = /^(x money|xマネー|マネー)$/i.test(txt);
+      const isLegacyMoney = testid.includes('money');
+      if (isMoneyHref || isMoneyAria || isMoneyText || isLegacyMoney || hasMoneyIcon) {
+        mark(el, 'xmoney');
+      }
+    }
+  }
+
+  function markWhoToFollow(primary) {
+    if (isProfileSubListPage()) return;
+    const profileH1 = primary.querySelector('h1');
+
+    const headings = Array.from(primary.querySelectorAll('h1, h2, h3, h4, [role="heading"]')).filter(
+      (el) => {
+        if (el.closest('article, [role="article"]')) return false;
+        return WHO_TITLE_RE.test(normalizeText(el.innerText || el.textContent || ''));
+      }
+    );
+
+    for (const heading of headings) {
+      let block = heading.closest('section, [role="region"], aside');
+      if (
+        !block ||
+        block === primary ||
+        (profileH1 && block.contains(profileH1) && profileH1 !== heading)
+      ) {
+        block = null;
+        let el = heading;
+        for (let i = 0; i < 8 && el && el !== primary; i++) {
+          const parent = el.parentElement;
+          if (!parent || parent === primary) break;
+          if (parent.closest('article, [role="article"]')) break;
+          if (parent.querySelector('article, [role="article"]')) break;
+          if (profileH1 && parent.contains(profileH1) && profileH1 !== heading) break;
+          el = parent;
+          const links = el.querySelectorAll('a[href]').length;
+          const buttons = el.querySelectorAll('button, [role="button"]').length;
+          if (links >= 1 && (buttons >= 1 || links >= 2)) {
+            block = el;
+            break;
+          }
+        }
+      }
+      if (
+        block &&
+        block !== primary &&
+        !block.querySelector('article, [role="article"]') &&
+        !(profileH1 && block.contains(profileH1) && profileH1 !== heading) &&
+        normalizeText(block.innerText || block.textContent || '').length <= 5000
+      ) {
+        mark(block, 'who-to-follow');
+      } else {
+        mark(heading, 'who-to-follow');
+      }
+    }
+
+    for (const link of primary.querySelectorAll('a[href^="/i/connect_people"]')) {
+      if (link.closest('article, [role="article"]')) continue;
+      let block = link.closest('section, [role="region"]');
+      if (
+        !block ||
+        block === primary ||
+        (profileH1 && block.contains(profileH1) && profileH1 !== link)
+      ) {
+        block = null;
+        let el = link;
+        for (let i = 0; i < 6 && el && el !== primary; i++) {
+          const parent = el.parentElement;
+          if (!parent || parent === primary) break;
+          if (parent.closest('article, [role="article"]')) break;
+          if (parent.querySelector('article, [role="article"]')) break;
+          if (profileH1 && parent.contains(profileH1)) break;
+          el = parent;
+          const heading = el.querySelector('h1, h2, h3, h4, [role="heading"]');
+          if (
+            heading &&
+            WHO_TITLE_RE.test(normalizeText(heading.innerText || heading.textContent || ''))
+          ) {
+            block = el;
+            break;
+          }
+        }
+      }
+      if (
+        block &&
+        block !== primary &&
+        !block.querySelector('article, [role="article"]') &&
+        !(profileH1 && block.contains(profileH1) && profileH1 !== link)
+      ) {
+        mark(block, 'who-to-follow');
+      } else {
+        mark(link, 'who-to-follow');
+      }
+    }
+
+    const cells = Array.from(primary.querySelectorAll('[data-testid="cellInnerDiv"]'));
+    if (!cells.length) return;
+    let inWhoToFollow = false;
+    for (const cell of cells) {
+      if (cell.closest('article, [role="article"]')) continue;
+      const h2El = cell.querySelector('h2');
+      const h2 = normalizeText(h2El ? h2El.innerText || h2El.textContent : '');
+      const hasUserCell = !!cell.querySelector('[data-testid="UserCell"]');
+      const hasConnectLink = !!cell.querySelector('a[href*="/i/connect_people"]');
+      if (WHO_TITLE_RE.test(h2)) {
+        inWhoToFollow = true;
+        mark(cell, 'who-to-follow');
+        continue;
+      }
+      if (inWhoToFollow) {
+        if (hasUserCell || hasConnectLink) {
+          mark(cell, 'who-to-follow');
+          if (hasConnectLink) inWhoToFollow = false;
+        } else {
+          inWhoToFollow = false;
+        }
+      } else if (hasUserCell || hasConnectLink) {
+        if (!cell.querySelector('article[data-testid="tweet"]')) {
+          mark(cell, 'who-to-follow');
+        }
+      }
+    }
+  }
+
+  function reconcile(next) {
+    for (const [el, value] of marked) {
+      if (!next.has(el) && el.getAttribute(PROFILE_EL_ATTR) === value) {
+        el.removeAttribute(PROFILE_EL_ATTR);
+      }
+    }
+    for (const [el, value] of next) {
+      if (el.getAttribute(PROFILE_EL_ATTR) !== value) el.setAttribute(PROFILE_EL_ATTR, value);
+    }
+    marked.clear();
+    for (const [el, value] of next) {
+      if (el.isConnected) marked.set(el, value);
     }
   }
 
   function cleanProfileElements() {
-    cleanProfileEditImagine();
-    const primary = document.querySelector('[data-testid="primaryColumn"]');
-    if (!primary) return;
-
-    const userName = primary.querySelector('[data-testid="UserName"]');
-    if (!userName) return;
-
-    for (const el of userName.querySelectorAll('a, button')) {
-      const href = (el.getAttribute('href') || '').toLowerCase();
-      const txt = (el.innerText || '').trim().toLowerCase();
-      if (
-        href.startsWith('/i/premium_sign_up') ||
-        href.startsWith('/i/verified-choose') ||
-        txt === 'get verified' ||
-        txt === '認証される' ||
-        txt === '認証を受ける'
-      ) {
-        el.setAttribute('data-bx-profile-el', 'verify');
-      }
-    }
-
-    const candidates = primary.querySelectorAll('div[role="status"], aside, section > div > div > div');
-    for (const el of candidates) {
-      if (el.hasAttribute('data-bx-profile-el')) continue;
-      if (el.childElementCount > 6) continue;
-      const txt = (el.innerText || '').trim();
-      if (txt.length < 10 || txt.length > 260) continue;
-      const lower = txt.toLowerCase();
-      if (
-        (lower.includes("aren't verified") ||
-          lower.includes('aren’t verified') ||
-          lower.includes('not verified yet') ||
-          txt.includes('まだ認証されていません') ||
-          txt.includes('認証されていません')) &&
-        el.querySelector('a[href*="/i/premium"], a[href*="/i/verified"], button')
-      ) {
-        const parentHasSame = el.parentElement && (el.parentElement.innerText || '').trim() === txt;
-        if (!parentHasSame) {
-          el.setAttribute('data-bx-profile-el', 'verify');
-        }
-      }
-    }
-
-    const moneyEls = primary.querySelectorAll(
-      'a[href^="/i/money"], button[aria-label*="Money" i]:not([aria-label*="@"]), button[data-testid*="money" i]'
-    );
-    for (const el of moneyEls) {
-      el.setAttribute('data-bx-profile-el', 'xmoney');
-    }
-
-    if (!isProfileSubListPage()) {
-      const cells = Array.from(primary.querySelectorAll('[data-testid="cellInnerDiv"]'));
-      let inWhoToFollow = false;
-      for (const cell of cells) {
-        const h2 = (cell.querySelector('h2')?.innerText || '').trim();
-        const lowerH2 = h2.toLowerCase();
-        const hasUserCell = !!cell.querySelector('[data-testid="UserCell"]');
-        const hasConnectLink = !!cell.querySelector('a[href*="/i/connect_people"]');
-
-        if (
-          lowerH2.includes('who to follow') ||
-          lowerH2.includes('you might like') ||
-          h2.includes('おすすめユーザー') ||
-          h2.includes('おすすめアカウント')
-        ) {
-          inWhoToFollow = true;
-          cell.setAttribute('data-bx-profile-el', 'who-to-follow');
-          continue;
-        }
-
-        if (inWhoToFollow) {
-          if (hasUserCell || hasConnectLink) {
-            cell.setAttribute('data-bx-profile-el', 'who-to-follow');
-            if (hasConnectLink) inWhoToFollow = false;
-          } else {
-            inWhoToFollow = false;
-          }
-        } else if (hasUserCell || hasConnectLink) {
-          if (!cell.querySelector('article[data-testid="tweet"]')) {
-            cell.setAttribute('data-bx-profile-el', 'who-to-follow');
-          }
-        }
-      }
+    const next = new Map();
+    currentMarks = next;
+    try {
+      cleanProfileEditImagine();
+      const primary = getPrimary();
+      if (!primary) return;
+      if (!isProfilePage(primary)) return;
+      markVerify(primary);
+      markMoney(primary);
+      markWhoToFollow(primary);
+    } finally {
+      reconcile(next);
+      currentMarks = null;
     }
   }
 

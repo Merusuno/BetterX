@@ -129,6 +129,10 @@ html[data-bx-hide-profile-xmoney="1"] [data-testid="primaryColumn"] [data-bx-pro
   display: none !important;
 }
 
+[data-bx-chat-rec-hidden="1"] {
+  display: none !important;
+}
+
 article[data-testid="tweet"][data-bx-new-account="dim"] {
   opacity: 0.35 !important;
   transition: opacity 0.18s ease;
@@ -1264,4 +1268,311 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   .bx-video-download {
     opacity: 1;
   }
+}
+
+/* New X settings screen host */
+html[data-bx-page="settings"] [data-bx-settings-host="screens"] {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+}
+
+[data-bx-settings-host="screens"] > #betterx-settings-panel {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+[data-bx-settings-host="scroller"] > #betterx-settings-panel,
+[data-bx-settings-host="main"] > #betterx-settings-panel,
+[data-bx-settings-host="section"] > #betterx-settings-panel {
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+}
+
+/* ===== X 2026 UI (Tailwind/xds DOM) ===== */
+
+/* Left navigation: new sidebar is [data-app-frame-nav] nav[aria-label="Primary"] */
+html[data-bx-nav-hide-follow="1"] nav[aria-label="Primary"] a[href="/i/connect_people"],
+html[data-bx-nav-hide-follow="1"] nav[aria-label="Primary"] > :has(> a[href="/i/connect_people"]),
+html[data-bx-nav-hide-calls="1"] nav[aria-label="Primary"] a[href="/i/calls"],
+html[data-bx-nav-hide-calls="1"] nav[aria-label="Primary"] > :has(> a[href="/i/calls"]),
+html[data-bx-nav-hide-grok="1"] nav[aria-label="Primary"] a[href="/i/grok"],
+html[data-bx-nav-hide-grok="1"] nav[aria-label="Primary"] a[href^="https://grok.com"],
+html[data-bx-nav-hide-grok="1"] nav[aria-label="Primary"] > :has(> :is(a[href="/i/grok"], a[href^="https://grok.com"])),
+html[data-bx-nav-hide-money="1"] nav[aria-label="Primary"] a[href="/i/money"],
+html[data-bx-nav-hide-money="1"] nav[aria-label="Primary"] > :has(> a[href="/i/money"]),
+html[data-bx-nav-hide-history="1"] nav[aria-label="Primary"] a[href="/i/history"],
+html[data-bx-nav-hide-history="1"] nav[aria-label="Primary"] > :has(> a[href="/i/history"]),
+html[data-bx-nav-hide-premium="1"] nav[aria-label="Primary"] a[href^="/i/premium_sign_up"],
+html[data-bx-nav-hide-premium="1"] nav[aria-label="Primary"] a[href="/i/premium"],
+html[data-bx-nav-hide-premium="1"] nav[aria-label="Primary"] > :has(> :is(a[href^="/i/premium_sign_up"], a[href="/i/premium"])),
+html[data-bx-nav-hide-follow="1"] [data-app-frame-nav] nav a[href="/i/connect_people"],
+html[data-bx-nav-hide-follow="1"] [data-app-frame-nav] nav > :has(> a[href="/i/connect_people"]),
+html[data-bx-nav-hide-calls="1"] [data-app-frame-nav] nav a[href="/i/calls"],
+html[data-bx-nav-hide-calls="1"] [data-app-frame-nav] nav > :has(> a[href="/i/calls"]),
+html[data-bx-nav-hide-grok="1"] [data-app-frame-nav] nav a[href="/i/grok"],
+html[data-bx-nav-hide-grok="1"] [data-app-frame-nav] nav a[href^="https://grok.com"],
+html[data-bx-nav-hide-grok="1"] [data-app-frame-nav] nav > :has(> :is(a[href="/i/grok"], a[href^="https://grok.com"])),
+html[data-bx-nav-hide-money="1"] [data-app-frame-nav] nav a[href="/i/money"],
+html[data-bx-nav-hide-money="1"] [data-app-frame-nav] nav > :has(> a[href="/i/money"]),
+html[data-bx-nav-hide-history="1"] [data-app-frame-nav] nav a[href="/i/history"],
+html[data-bx-nav-hide-history="1"] [data-app-frame-nav] nav > :has(> a[href="/i/history"]),
+html[data-bx-nav-hide-premium="1"] [data-app-frame-nav] nav a[href^="/i/premium_sign_up"],
+html[data-bx-nav-hide-premium="1"] [data-app-frame-nav] nav a[href="/i/premium"],
+html[data-bx-nav-hide-premium="1"] [data-app-frame-nav] nav > :has(> :is(a[href^="/i/premium_sign_up"], a[href="/i/premium"])) {
+  display: none !important;
+}
+
+nav[aria-label="Primary"],
+[data-app-frame-nav] nav {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+nav[aria-label="Primary"] > :has(> button[aria-haspopup="menu"]),
+nav[aria-label="Primary"] > button[aria-haspopup="menu"],
+[data-app-frame-nav] nav > :has(> button[aria-haspopup="menu"]),
+[data-app-frame-nav] nav > button[aria-haspopup="menu"] {
+  order: 9999 !important;
+}
+
+/* Right sidebar */
+html[data-bx-hide-right-sidebar-all="1"] [data-bx-right-sidebar] {
+  display: none !important;
+}
+
+html[data-bx-hide-right-premium="1"] [data-bx-right-sidebar] [data-bx-right-card="premium"],
+html[data-bx-hide-right-who-to-follow="1"] [data-bx-right-sidebar] [data-bx-right-card="who_to_follow"],
+html[data-bx-hide-right-footer="1"] [data-bx-right-sidebar] [data-bx-right-card="footer"],
+html[data-bx-hide-right-news="1"] [data-bx-right-sidebar] [data-bx-right-card="news"],
+html[data-bx-hide-right-trends="1"] [data-bx-right-sidebar] [data-bx-right-card="trends"],
+html[data-bx-hide-right-search="1"] [data-bx-right-sidebar] [data-bx-right-card="search"] {
+  display: none !important;
+}
+
+/* Right bottom dock launchers (Grok / chat drawers) */
+html[data-bx-hide-grok-drawer="1"] [data-slot="xds-dock-item"]:has([aria-label*="Grok" i]),
+html[data-bx-hide-grok-drawer="1"] [data-slot="xds-dock-window"]:has([aria-label*="Grok" i]) {
+  display: none !important;
+}
+
+html[data-bx-hide-dm-drawer="1"] [data-slot="xds-dock-item"]:has(
+    [aria-label*="Messages" i],
+    [aria-label*="Chat" i],
+    [aria-label*="メッセージ"],
+    [aria-label*="チャット"]
+  ),
+html[data-bx-hide-dm-drawer="1"] [data-slot="xds-dock-window"]:has(
+    [aria-label*="Messages" i],
+    [aria-label*="Chat" i],
+    [aria-label*="メッセージ"],
+    [aria-label*="チャット"]
+  ) {
+  display: none !important;
+}
+
+/* Profile cleanup */
+html[data-bx-hide-profile-verify="1"] main [data-bx-profile-el="verify"],
+html[data-bx-hide-profile-verify="1"] [data-bx-profile-el="verify"],
+html[data-bx-hide-profile-imagine="1"] [data-bx-profile-el="imagine"],
+html[data-bx-hide-profile-who-to-follow="1"] main [data-bx-profile-el="who-to-follow"],
+html[data-bx-hide-profile-xmoney="1"] main [data-bx-profile-el="xmoney"],
+html[data-bx-hide-profile-xmoney="1"] main a[href^="/i/money"] {
+  display: none !important;
+}
+
+/* New-account filter */
+[role="article"][data-href][data-bx-new-account="dim"] {
+  opacity: 0.35 !important;
+  transition: opacity 0.18s ease;
+}
+
+[role="article"][data-href][data-bx-new-account="dim"]:hover {
+  opacity: 0.85 !important;
+}
+
+[role="article"][data-href][data-bx-new-account="hide"] {
+  display: none !important;
+}
+
+li:has(> [role="article"][data-href][data-bx-new-account="hide"]) {
+  display: none !important;
+}
+
+[data-bx-video-player] {
+  position: relative;
+}
+
+/* Expand timeline when the right sidebar is hidden */
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] [data-app-frame] {
+  max-width: none !important;
+  width: 100% !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] [data-app-frame] > div {
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  width: 100% !important;
+  max-width: none !important;
+  justify-content: stretch !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"]
+  [data-app-frame]
+  > div
+  > div:has(> main) {
+  grid-column: auto !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  display: flex !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] main {
+  max-width: clamp(640px, 56vw, 740px) !important;
+  width: 100% !important;
+  margin-inline: auto !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] [data-bx-main-layout] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  justify-content: center !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] [data-bx-main-layout] > main {
+  width: 100% !important;
+  max-width: clamp(640px, 56vw, 740px) !important;
+  justify-self: center !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"] [data-bx-app-grid] {
+  max-width: none !important;
+  width: 100% !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] main [role="article"] {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+}
+
+/* Second timeline layout */
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"] [data-bx-right-sidebar] {
+  display: none !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"] [data-app-frame] {
+  max-width: none !important;
+  width: 100% !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"] [data-app-frame] > div {
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  width: 100% !important;
+  max-width: none !important;
+  justify-content: stretch !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"]
+  [data-app-frame]
+  > div
+  > div:has(> main) {
+  grid-column: auto !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  display: flex !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"]
+  [data-app-frame]
+  > div
+  > div:has(> main):has(> #betterx-second-timeline) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 600px) 600px !important;
+  align-items: stretch !important;
+}
+
+html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"] main {
+  max-width: 600px !important;
+  width: 100% !important;
+}
+
+main:has(~ #betterx-second-timeline) {
+  flex-shrink: 1 !important;
+  min-width: 0 !important;
+}
+
+html[data-bx-dual-active="1"] [data-bx-dual-host="1"] {
+  display: grid !important;
+  grid-template-columns: minmax(0, 600px) minmax(360px, 600px) !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+}
+
+html[data-bx-dual-active="1"] [data-bx-dual-host="1"] > main {
+  max-width: 600px !important;
+  width: 100% !important;
+}
+
+html[data-bx-dual-active="1"] [data-bx-dual-host="1"] > #betterx-second-timeline {
+  margin-left: 0 !important;
+  width: 100% !important;
+  max-width: 600px !important;
+  min-width: 0 !important;
+}
+
+@media (max-width: 900px) {
+  html[data-bx-dual-active="1"] [data-bx-dual-host="1"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Embedded second-timeline iframe */
+html[data-bx-embedded="1"] [data-app-frame-nav],
+html[data-bx-embedded="1"] [data-bx-right-sidebar],
+html[data-bx-embedded="1"] [data-slot="xds-dock"] {
+  display: none !important;
+}
+
+html[data-bx-embedded="1"] [data-app-frame] {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 100vh !important;
+}
+
+html[data-bx-embedded="1"] [data-app-frame] > div {
+  grid-template-columns: minmax(0, 1fr) !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
+html[data-bx-embedded="1"] [data-app-frame] > div > div:has(> main) {
+  grid-column: auto !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html[data-bx-embedded="1"] main {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+}
+
+/* Video download button hover */
+[data-bx-video-player]:hover .bx-video-download,
+[data-press-control][role="group"]:hover .bx-video-download,
+[data-testid="videoPlayer"]:hover .bx-video-download,
+.bx-video-download:focus-visible {
+  opacity: 1;
 }

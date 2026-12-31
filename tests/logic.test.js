@@ -60,3 +60,33 @@ test('the best mp4 of each video is found even while account ages are off', asyn
     'https://pbs.twimg.com/gif.jpg': 'https://video.twimg.com/0.mp4',
   });
 });
+
+test('account age and follow flags are read from the 2026 GraphQL user shape', async () => {
+  const createdAt = Date.UTC(2026, 0, 15);
+  const { window } = loadPageHook(() => ({
+    data: {
+      user_result_by_screen_name: {
+        result: {
+          core: { screen_name: 'NewUser', created_at_ms: createdAt },
+          relationship_perspectives: { following: true, followed_by: false },
+        },
+      },
+    },
+  }));
+  const meta = nextEvent(window, 'bx:user-meta');
+  await window.fetch('https://api.x.com/graphql/queryId/UserByScreenName?variables=%7B%7D');
+  assert.deepEqual(await meta, {
+    newuser: { createdAt, following: true, followedBy: false },
+  });
+});
+
+test('account lists are sniffed from the api.x.com multi-account endpoint', async () => {
+  const { window } = loadPageHook(() => ({
+    users: [{ user_id: '123', name: 'Alice', screen_name: 'alice', avatar_image_url: 'https://pbs.twimg.com/a.jpg' }],
+  }));
+  const accounts = nextEvent(window, 'bx:accounts');
+  await window.fetch('https://api.x.com/1.1/account/multi/list.json');
+  assert.deepEqual(await accounts, [
+    { userId: '123', name: 'Alice', handle: 'alice', avatar: 'https://pbs.twimg.com/a.jpg' },
+  ]);
+});

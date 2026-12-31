@@ -1,5 +1,101 @@
 (() => {
   const st = window.__BetterXState;
+  const PROFILE_QUERY_ID = 'gFItwaarqCVk6mXBeVywRA';
+  const X_BEARER =
+    'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
+  const lookupAttempts = new Map();
+  const lookupQueue = [];
+  let lookupRunning = false;
+  let ownHandle = '';
+
+  function getCookie(name) {
+    try {
+      for (const part of document.cookie.split(';')) {
+        const i = part.indexOf('=');
+        if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1));
+      }
+    } catch {}
+    return '';
+  }
+
+  async function fetchProfileMeta(handle) {
+    const variables = {
+      screenName: handle,
+      withIdentity: true,
+      __relay_internal__pv__xclientsfeaturesappviewercansendmoneyrelayprovider: false,
+      __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true,
+    };
+    const headers = {
+      authorization: `Bearer ${X_BEARER}`,
+      'x-twitter-active-user': 'yes',
+      'x-twitter-auth-type': 'OAuth2Session',
+      'x-twitter-client-language': (document.documentElement.lang || 'en').split('-')[0],
+    };
+    const csrf = getCookie('ct0');
+    if (csrf) headers['x-csrf-token'] = csrf;
+    const qs = `variables=${encodeURIComponent(JSON.stringify(variables))}`;
+    const urls = [
+      `${location.origin}/i/api/graphql/${PROFILE_QUERY_ID}/UserByScreenName?${qs}`,
+      `https://api.x.com/graphql/${PROFILE_QUERY_ID}/UserByScreenName?${qs}`,
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { headers, credentials: 'include' });
+        if (!res.ok) continue;
+        const json = await res.json();
+        const result = json?.data?.user_result_by_screen_name?.result;
+        const core = result?.core;
+        const createdAt =
+          typeof core?.created_at_ms === 'number'
+            ? core.created_at_ms
+            : Date.parse(core?.created_at || '');
+        if (typeof createdAt !== 'number' || Number.isNaN(createdAt)) continue;
+        const relation = result?.relationship_perspectives || {};
+        return {
+          createdAt,
+          following: Boolean(relation.following ?? result.is_following),
+          followedBy: Boolean(relation.followed_by ?? result.followed_by),
+        };
+      } catch {}
+    }
+    return null;
+  }
+
+  async function processLookupQueue() {
+    if (lookupRunning) return;
+    lookupRunning = true;
+    try {
+      while (lookupQueue.length > 0) {
+        if (!(st.state.settings.newAccountDimDays > 0)) {
+          lookupQueue.length = 0;
+          break;
+        }
+        const handle = lookupQueue.shift();
+        await new Promise((r) => setTimeout(r, 180));
+        const meta = await fetchProfileMeta(handle);
+        if (meta) {
+          st.state.userMetaMap.set(handle, meta);
+          lookupAttempts.set(handle, { at: Date.now(), ok: true });
+          applyNewAccountDimming();
+        } else {
+          const prev = lookupAttempts.get(handle);
+          lookupAttempts.set(handle, { at: prev?.at || Date.now(), ok: false });
+        }
+      }
+    } finally {
+      lookupRunning = false;
+    }
+  }
+
+  function scheduleLookup(handle) {
+    if (!handle || handle === ownHandle) return;
+    if (st.state.userMetaMap.has(handle)) return;
+    const prev = lookupAttempts.get(handle);
+    if (prev && (prev.ok || Date.now() - prev.at < 60000)) return;
+    lookupAttempts.set(handle, { at: Date.now(), ok: false });
+    if (!lookupQueue.includes(handle)) lookupQueue.push(handle);
+    processLookupQueue();
+  }
 
   function parseKeywords(raw) {
     if (!raw || typeof raw !== 'string') return [];
@@ -9,38 +105,73 @@
       .filter(Boolean);
   }
 
+  function getTweetElements() {
+    const helper = window.__BetterXD?.getTweetArticles;
+    if (helper) return Array.from(helper() || []);
+    return Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
+  }
+
+  function getHandle(tweet) {
+    const helper = window.__BetterXD?.getTweetAuthorHandle;
+    if (helper) {
+      const fromHelper = helper(tweet);
+      if (fromHelper) return fromHelper.toLowerCase();
+    }
+    const userNameEl = tweet.querySelector('[data-testid="User-Name"]');
+    if (!userNameEl) return null;
+    for (const a of userNameEl.querySelectorAll('a[href^="/"]')) {
+      const m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]+)\/?$/);
+      if (m) return m[1].toLowerCase();
+    }
+    const m = (userNameEl.innerText || '').match(/@([A-Za-z0-9_]+)/);
+    return m ? m[1].toLowerCase() : null;
+  }
+
+  function getAuthorElement(tweet) {
+    return window.__BetterXD?.getTweetAuthorElement?.(tweet) || tweet.querySelector('[data-testid="User-Name"]');
+  }
+
+  function getTextElement(tweet) {
+    return window.__BetterXD?.getTweetTextElement?.(tweet) || tweet.querySelector('[data-testid="tweetText"]');
+  }
+
+  function getAttributeTargets(tweet) {
+    // New X: outer [role="article"][data-href] wraps <article role="none">.
+    // CSS keys off the outer article/data-href and the timeline cell.
+    const targets = new Set([tweet]);
+    const cell = window.__BetterXD?.getTweetCell?.(tweet);
+    if (cell) targets.add(cell);
+    return Array.from(targets);
+  }
+
   function applyNewAccountDimming() {
     const s = st.state.settings;
     const days = s.newAccountDimDays || 0;
     const action = s.newAccountAction === 'hide' ? 'hide' : 'dim';
     const keywords = parseKeywords(s.newAccountKeywords);
-    const tweets = document.querySelectorAll('article[data-testid="tweet"]');
+    const tweets = getTweetElements();
 
     if (days <= 0) {
-      for (const tw of tweets) {
-        if (tw.hasAttribute('data-bx-new-account')) tw.removeAttribute('data-bx-new-account');
+      for (const tw of document.querySelectorAll('[data-bx-new-account]')) {
+        tw.removeAttribute('data-bx-new-account');
       }
       return;
     }
 
     const thresholdMs = days * 86400000;
     const now = Date.now();
-    const ownHandle = st.getUsername()?.toLowerCase();
+    ownHandle = (st.getUsername?.() || window.__BetterXD?.getUsername?.() || '')?.toLowerCase();
 
     for (const tw of tweets) {
-      const userNameEl = tw.querySelector('[data-testid="User-Name"]');
+      const userNameEl = getAuthorElement(tw);
       if (!userNameEl) continue;
-      let handle = null;
-      for (const a of userNameEl.querySelectorAll('a[href^="/"]')) {
-        const m = (a.getAttribute('href') || '').match(/^\/([A-Za-z0-9_]+)$/);
-        if (m) {
-          handle = m[1].toLowerCase();
-          break;
-        }
-      }
+      const handle = getHandle(tw);
       if (!handle) continue;
       const meta = st.state.userMetaMap.get(handle);
-      if (!meta || typeof meta.createdAt !== 'number') continue;
+      if (!meta || typeof meta.createdAt !== 'number') {
+        scheduleLookup(handle);
+        continue;
+      }
 
       let shouldFlag = handle !== ownHandle && now - meta.createdAt < thresholdMs;
 
@@ -48,7 +179,7 @@
       if (shouldFlag && s.newAccountExcludeFollowers && meta.followedBy) shouldFlag = false;
 
       if (shouldFlag && keywords.length > 0) {
-        const tweetText = (tw.querySelector('[data-testid="tweetText"]')?.innerText || '').toLowerCase();
+        const tweetText = (getTextElement(tw)?.innerText || '').toLowerCase();
         const nameText = (userNameEl.innerText || '').toLowerCase();
         const combined = `${tweetText} ${nameText} @${handle}`;
         if (keywords.some((kw) => combined.includes(kw))) {
@@ -56,12 +187,14 @@
         }
       }
 
-      if (shouldFlag) {
-        if (tw.getAttribute('data-bx-new-account') !== action) {
-          tw.setAttribute('data-bx-new-account', action);
+      for (const target of getAttributeTargets(tw)) {
+        if (shouldFlag) {
+          if (target.getAttribute('data-bx-new-account') !== action) {
+            target.setAttribute('data-bx-new-account', action);
+          }
+        } else if (target.hasAttribute('data-bx-new-account')) {
+          target.removeAttribute('data-bx-new-account');
         }
-      } else if (tw.hasAttribute('data-bx-new-account')) {
-        tw.removeAttribute('data-bx-new-account');
       }
     }
   }

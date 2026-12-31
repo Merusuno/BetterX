@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja" dir="ltr" data-theme="dark">
+<head><meta charset="utf-8"><title>BetterX new X mock</title><script>window.__errs=[];addEventListener('error',e=>window.__errs.push(String(e.message||e.error)));addEventListener('unhandledrejection',e=>window.__errs.push('rej:'+String(e.reason)));</script>
+<link rel="stylesheet" href="../../src/styles.css"><style>nav{display:flex;flex-direction:column} .bx-hidden-native{display:none}</style></head>
+<body>
+<div data-app-frame>
+  <div class="grid grow justify-center grid-cols-[auto_minmax(0,var(--x-main-column-width))]">
+    <div data-app-frame-nav class="hidden sm:block">
+      <div class="group/sidebar sticky top-0 flex flex-col">
+        <a aria-label="X" href="/home" class="logo"><svg data-icon="icon-logo-x" viewBox="0 0 24 24"><path d="M1 1h22v22H1z"></path></svg></a>
+        <nav aria-label="プライマリ" class="x-edge-fade-y flex min-h-0 flex-col overflow-y-auto">
+          <div class="flex h-[52px] w-full shrink-0 items-center"><a class="group/sidebar-item" aria-label="ホーム" href="/home"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-home" viewBox="0 0 24 24"><path d="M20 9.84"></path></svg></span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="ホーム">ホーム</span></span></a></div>
+          <div class="flex h-[52px] w-full shrink-0 items-center"><a class="group/sidebar-item" aria-label="話題を検索" href="/explore"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-search" viewBox="0 0 24 24"><path d="M10 1"></path></svg></span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="話題を検索">話題を検索</span></span></a></div>
+          <div class="flex h-[52px] w-full shrink-0 items-center"><a class="group/sidebar-item" aria-label="通知 (3 件の未読通知)" href="/notifications"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-notification" viewBox="0 0 24 24"><path d="M12 2"></path></svg></span><span class="badge">3</span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="通知">通知</span></span></a></div>
+          <div class="flex h-[52px] w-full shrink-0 items-center"><a class="group/sidebar-item" aria-label="チャット" href="/i/chat"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-chat" viewBox="0 0 24 24"><path d="M20.61"></path></svg></span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="チャット">チャット</span></span></a></div>
+          <div class="flex h-[52px] w-full shrink-0 items-center"><a class="group/sidebar-item" aria-label="Grok" href="/i/grok"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-grok" viewBox="0 0 24 24"><path d="M5 5"></path></svg></span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="Grok">Grok</span></span></a></div>
+          <div class="flex h-[52px] w-full shrink-0 items-center"><a class="group/sidebar-item" aria-label="プロフィール" href="/testuser"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-person" viewBox="0 0 24 24"><path d="M12 2"></path></svg></span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="プロフィール">プロフィール</span></span></a></div>
+          <div class="flex h-[52px] w-full shrink-0 items-center"><button type="button" aria-haspopup="menu" aria-label="その他のメニュー項目" class="group/sidebar-item"><span aria-hidden="true"><span class="relative flex size-[26px]"><span><svg data-icon="icon-more" viewBox="0 0 24 24"><path d="M3 3"></path></svg></span></span></span><span aria-hidden="true"><span class="text-headline2" data-label="もっと見る">もっと見る</span></span></button></div>
+        </nav>
+      </div>
+    </div>
+    <div class="col-start-2 min-w-0 grid grid-cols-1 lg:grid-cols-[var(--x-main-column-width)_minmax(0,1fr)]">
+      <main class="border-normal mx-auto flex h-auto w-full max-w-(--x-main-column-width) min-w-0 flex-col">
+        <div role="tablist" class="flex"><button role="tab" aria-selected="true">おすすめ</button><a role="tab" href="/home?f=following">フォロー中</a></div>
+        <div role="article" data-href="/alice/status/1" class="relative">
+          <article role="none" class="flex flex-col">
+            <div class="flex gap-2"><div data-post-avatar="true"></div></div>
+            <div id="_r_1_-author" class="flex"><a href="/alice"><span>Alice</span></a><a href="/alice"><span>@alice</span></a></div>
+            <div dir="auto" lang="ja"><span id="_r_1_-text">hello world</span></div>
+            <div role="group" data-press-control="" aria-label="動画"><video poster="https://pbs.twimg.com/amplify_video_thumb/1/img/a?format=jpg&name=medium"></video></div>
+          </article>
+        </div>
+      </main>
+      <aside class="outline-focus hidden flex-col lg:flex">
+        <div class="sticky flex w-full flex-col gap-4">
+          <form><input type="search" placeholder="検索"></form>
+          <section class="card"><h2>トレンド</h2><a href="/explore/tabs/trending">トレンド</a></section>
+          <section class="card"><h2>おすすめユーザー</h2><a href="/i/connect_people">すべて見る</a></section>
+          <nav aria-label="フッター"><a href="https://x.com/tos">利用規約</a></nav>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+<div data-slot="xds-menu-content" role="menu" data-testid="Dropdown">
+  <div class="min-h-0 overflow-y-auto p-1"><div>
+    <div><div><a role="menuitem" href="/settings"><svg viewBox="0 0 24 24"><path d="M1 1"></path></svg><span>Settings and privacy</span></a></div></div>
+    <div><div><a role="menuitem" href="/testuser/lists"><svg viewBox="0 0 24 24"><path d="M2 2"></path></svg><span>Lists</span></a></div></div>
+    <div><div><a role="menuitem" href="/testuser/communities"><svg viewBox="0 0 24 24"><path d="M3 3"></path></svg><span>Communities</span></a></div></div>
+    <div><div><a role="menuitem" href="/i/premium"><svg viewBox="0 0 24 24"><path d="M4 4"></path></svg><span>Subscription</span></a></div></div>
+    <div><div><a role="menuitem" href="https://ads.x.com/?ref=gl"><svg viewBox="0 0 24 24"><path d="M5 5"></path></svg><span>Ads</span></a></div></div>
+    <div><div><a role="menuitem" href="/i/spaces/start"><svg viewBox="0 0 24 24"><path d="M6 6"></path></svg><span>Create your Space</span></a></div></div>
+  </div></div>
+</div>
+<script src="../../src/config.js"></script>
+<script src="../../src/dom.js"></script>
+<script src="../../src/state.js"></script>
+<script src="../../src/features/bird-logo.js"></script>
+<script src="../../src/features/sidebar.js"></script>
+<script src="../../src/features/right-sidebar.js"></script>
+<script src="../../src/features/dual-timeline.js"></script>
+<script src="../../src/features/profile-cleanup.js"></script>
+<script src="../../src/features/notifications-filter.js"></script>
+<script src="../../src/features/notification-bubble.js"></script>
+<script src="../../src/features/new-account-dim.js"></script>
+<script src="../../src/features/video-download.js"></script>
+<script src="../../src/features/composer-extras.js"></script>
+<script src="../../src/features/composer-media.js"></script>
+<script src="../../src/features/temp-account-post.js"></script>
+<script src="../../src/ui/sidebar-editor.js"></script>
+<script src="../../src/ui/settings-core.js"></script>
+<script src="../../src/main.js"></script>
+<script>
+  window.__BetterXState.state.settings = window.__BetterXConfig.normalizeSettings({ useBirdLogo: true, right: { hideRightPremium: true, hideRightWhoToFollow: true, hideRightFooter: true, hideRightTrends: true }, hiddenNav: { grok: true } });
+  window.__BetterXFeatures.birdLogo.applyBirdLogo();
+  window.__BetterXFeatures.sidebar.applyNavLayout();
+  window.__BetterXFeatures.sidebar.applyMoreMenuLayout();
+  if (window.__BetterXFeatures.rightSidebar) window.__BetterXFeatures.rightSidebar.tagRightSidebarCards();
+  window.__bxResult = {
+    navOrder: Array.from(document.querySelectorAll("nav[aria-label] a, nav[aria-label] button")).map(e => ({href: e.getAttribute("href"), label: e.getAttribute("aria-label"), order: e.closest("nav > div")?.style.order || "", hidden: !!e.closest("[data-bx-hidden]") || e.closest("nav > div")?.hasAttribute("data-bx-hidden")})),
+    moreItems: Array.from(document.querySelectorAll("[data-slot=xds-menu-content] [role=menuitem]")).map(e => ({href: e.getAttribute("href"), label: e.getAttribute("aria-label") || e.innerText.trim(), order: e.closest("div")?.style.order || "", hidden: e.closest("[data-bx-hidden]") !== null})),
+    username: window.__BetterXD.getUsername(),
+    profileLink: window.__BetterXD.getProfileLink()?.getAttribute("href"),
+    notificationsLink: window.__BetterXD.getNotificationsLink()?.getAttribute("href"),
+    tweets: window.__BetterXD.getTweetArticles().length,
+    tweetAuthor: window.__BetterXD.getTweetAuthorHandle(document.querySelector("[role=article][data-href]")),
+    tweetText: window.__BetterXD.getTweetTextElement(document.querySelector("[role=article][data-href]"))?.innerText,
+    birds: document.querySelectorAll("svg[data-bx-bird]").length,
+    nativeHomeSvgDisplay: document.querySelector("a[hreflang], a[href=\"/home\"] svg[data-icon=icon-logo-x]")?.style.display
+  };
+</script>
+</body></html>

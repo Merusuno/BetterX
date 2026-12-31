@@ -298,6 +298,19 @@
     return typeof val === 'function' ? val(...args) : val;
   }
 
+  const pathOf = (el) => (el.getAttribute('href') || '').split(/[?#]/)[0];
+  const PROFILE_ROOT_SKIP = new Set([
+    '/home', '/explore', '/notifications', '/settings', '/search', '/search-advanced',
+    '/compose', '/follower_requests', '/messages', '/i', '/logout', '/login', '/signup',
+    '/tos', '/privacy', '/download', '/jobs', '/verified', '/premium', '/account',
+  ]);
+  const isProfileHref = (el) => {
+    const path = pathOf(el);
+    if (!/^\/[A-Za-z0-9_]+\/?$/.test(path)) return false;
+    const root = path.replace(/^\//, '').replace(/\/$/, '').toLowerCase();
+    return !PROFILE_ROOT_SKIP.has('/' + root);
+  };
+
   const NAV_ITEMS = [
     {
       id: 'home',
@@ -308,7 +321,7 @@
       defaultHidden: false,
       match: (el) =>
         el.getAttribute('data-testid') === 'AppTabBar_Home_Link' ||
-        el.getAttribute('href') === '/home',
+        pathOf(el) === '/home',
     },
     {
       id: 'explore',
@@ -319,7 +332,7 @@
       defaultHidden: false,
       match: (el) =>
         el.getAttribute('data-testid') === 'AppTabBar_Explore_Link' ||
-        el.getAttribute('href') === '/explore',
+        pathOf(el) === '/explore',
     },
     {
       id: 'notifications',
@@ -330,7 +343,7 @@
       defaultHidden: false,
       match: (el) =>
         el.getAttribute('data-testid') === 'AppTabBar_Notifications_Link' ||
-        el.getAttribute('href') === '/notifications',
+        pathOf(el) === '/notifications',
     },
     {
       id: 'follow',
@@ -341,7 +354,7 @@
       defaultHidden: true,
       match: (el) =>
         el.getAttribute('data-testid') === 'AppTabBar_Follow_Link' ||
-        el.getAttribute('href') === '/i/connect_people',
+        pathOf(el) === '/i/connect_people',
     },
     {
       id: 'chat',
@@ -350,10 +363,14 @@
       href: '/i/chat',
       defaultZone: 'sidebar',
       defaultHidden: false,
-      match: (el) =>
-        el.getAttribute('data-testid') === 'AppTabBar_DirectMessage_Link' ||
-        el.getAttribute('href') === '/i/chat' ||
-        el.getAttribute('href') === '/messages',
+      match: (el) => {
+        const p = pathOf(el);
+        return (
+          el.getAttribute('data-testid') === 'AppTabBar_DirectMessage_Link' ||
+          p === '/i/chat' ||
+          p === '/messages'
+        );
+      },
     },
     {
       id: 'calls',
@@ -364,7 +381,7 @@
       defaultHidden: true,
       match: (el) =>
         el.getAttribute('data-testid') === 'AppTabBar_Calls_Link' ||
-        el.getAttribute('href') === '/i/calls',
+        pathOf(el) === '/i/calls',
     },
     {
       id: 'grok',
@@ -373,8 +390,15 @@
       href: '/i/grok',
       defaultZone: 'sidebar',
       defaultHidden: true,
-      match: (el) =>
-        el.getAttribute('href') === '/i/grok' || el.getAttribute('aria-label') === 'Grok',
+      match: (el) => {
+        const label = (el.getAttribute('aria-label') || '').trim();
+        return (
+          pathOf(el) === '/i/grok' ||
+          (el.getAttribute('href') || '').startsWith('https://grok.com') ||
+          label === 'Grok' ||
+          label === 'Grok Build'
+        );
+      },
     },
     {
       id: 'money',
@@ -383,10 +407,7 @@
       href: '/i/money',
       defaultZone: 'sidebar',
       defaultHidden: true,
-      match: (el) => {
-        const href = el.getAttribute('href') || '';
-        return href === '/i/money' || href.startsWith('/i/money?');
-      },
+      match: (el) => pathOf(el) === '/i/money',
     },
     {
       id: 'history',
@@ -395,7 +416,7 @@
       href: '/i/history',
       defaultZone: 'sidebar',
       defaultHidden: true,
-      match: (el) => el.getAttribute('href') === '/i/history',
+      match: (el) => pathOf(el) === '/i/history',
     },
     {
       id: 'bookmarks',
@@ -406,7 +427,7 @@
       defaultHidden: false,
       match: (el) =>
         el.getAttribute('data-testid') === 'AppTabBar_Bookmarks_Link' ||
-        el.getAttribute('href') === '/i/bookmarks',
+        pathOf(el) === '/i/bookmarks',
     },
     {
       id: 'follower_requests',
@@ -416,7 +437,7 @@
       defaultZone: 'sidebar',
       defaultHidden: false,
       onlyWhenNativePresent: true,
-      match: (el) => el.getAttribute('href') === '/follower_requests',
+      match: (el) => pathOf(el) === '/follower_requests',
     },
     {
       id: 'profile',
@@ -425,7 +446,8 @@
       href: '/{username}',
       defaultZone: 'sidebar',
       defaultHidden: false,
-      match: (el) => el.getAttribute('data-testid') === 'AppTabBar_Profile_Link',
+      match: (el) =>
+        el.getAttribute('data-testid') === 'AppTabBar_Profile_Link' || isProfileHref(el),
     },
     {
       id: 'lists',
@@ -436,8 +458,12 @@
       defaultZone: 'more',
       defaultHidden: false,
       match: (el) => {
-        const href = el.getAttribute('href') || '';
-        return el.getAttribute('data-testid') === 'AppTabBar_Lists_Link' || href.endsWith('/lists');
+        const p = pathOf(el);
+        return (
+          el.getAttribute('data-testid') === 'AppTabBar_Lists_Link' ||
+          p === '/i/lists' ||
+          p.endsWith('/lists')
+        );
       },
     },
     {
@@ -449,10 +475,11 @@
       defaultZone: 'more',
       defaultHidden: false,
       match: (el) => {
-        const href = el.getAttribute('href') || '';
+        const p = pathOf(el);
         return (
           el.getAttribute('data-testid') === 'AppTabBar_Communities_Link' ||
-          href.endsWith('/communities')
+          p === '/i/communities' ||
+          p.endsWith('/communities')
         );
       },
     },
@@ -465,10 +492,11 @@
       defaultZone: 'more',
       defaultHidden: true,
       match: (el) => {
-        const href = el.getAttribute('href') || '';
+        const p = pathOf(el);
         return (
           el.getAttribute('data-testid') === 'premium-signup-tab' ||
-          href.startsWith('/i/premium_sign_up')
+          p === '/i/premium_sign_up' ||
+          p === '/i/premium'
         );
       },
     },
@@ -480,7 +508,7 @@
       fallbackIcon: 'nav_creator',
       defaultZone: 'more',
       defaultHidden: true,
-      match: (el) => (el.getAttribute('href') || '').startsWith('/i/jf/creators'),
+      match: (el) => pathOf(el).startsWith('/i/jf/creators'),
     },
     {
       id: 'articles',
@@ -490,7 +518,7 @@
       fallbackIcon: 'nav_articles',
       defaultZone: 'more',
       defaultHidden: true,
-      match: (el) => (el.getAttribute('href') || '').startsWith('/compose/articles'),
+      match: (el) => pathOf(el).startsWith('/compose/articles'),
     },
     {
       id: 'business',
@@ -500,7 +528,14 @@
       fallbackIcon: 'nav_business',
       defaultZone: 'more',
       defaultHidden: true,
-      match: (el) => (el.getAttribute('href') || '').startsWith('/i/verified-orgs-signup'),
+      match: (el) => {
+        const p = pathOf(el);
+        return (
+          p.startsWith('/i/verified-orgs-signup') ||
+          p.startsWith('/i/premium-business') ||
+          p === '/i/verified'
+        );
+      },
     },
     {
       id: 'ads',
@@ -521,7 +556,7 @@
       fallbackIcon: 'nav_spaces',
       defaultZone: 'more',
       defaultHidden: true,
-      match: (el) => (el.getAttribute('href') || '').startsWith('/i/spaces/start'),
+      match: (el) => pathOf(el).startsWith('/i/spaces/start'),
     },
     {
       id: 'settings',
@@ -533,7 +568,7 @@
       defaultHidden: false,
       lockedVisible: true,
       match: (el) =>
-        el.getAttribute('data-testid') === 'settings' || el.getAttribute('href') === '/settings',
+        el.getAttribute('data-testid') === 'settings' || pathOf(el) === '/settings',
     },
   ];
 

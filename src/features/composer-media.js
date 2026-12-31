@@ -69,18 +69,35 @@
   }
 
   function getMediaElements(root) {
-    const all = Array.from(
-      root.querySelectorAll('[data-testid="attachments"] img, [data-testid="attachments"] video')
-    ).filter(
+    if (!root) return [];
+    const selector = [
+      '[data-testid="attachments"] img',
+      '[data-testid="attachments"] video',
+      // 2026 composer media tiles (data-media-tile / data-tile-slot li wrappers).
+      '[data-media-tile] img',
+      '[data-media-tile] video',
+      '[data-tile-slot] img',
+      '[data-tile-slot] video',
+    ].join(', ');
+    const all = Array.from(root.querySelectorAll(selector)).filter(
       (el) =>
-        !el.closest('article, div[role="link"]') &&
+        !el.closest('article, div[role="link"], [role="menu"], [data-slot^="xds-menu"]') &&
         !(el.tagName === 'IMG' && /^https:\/\/[^/]*twimg\.com\//.test(sourceOf(el)))
     );
     return all.filter((el) => {
       if (el.tagName === 'VIDEO') return true;
-      const group = el.closest('[role="group"]');
+      const group = el.closest('[role="group"], li[data-media-tile], li[data-tile-slot]');
       return !group?.querySelector('video');
     });
+  }
+
+  function getPollInputs(root) {
+    if (!root) return [];
+    const legacy = Array.from(root.querySelectorAll('input[name^="Choice"]'));
+    if (legacy.length > 0) return legacy;
+    return Array.from(root.querySelectorAll('input[type="text"][maxlength="25"]')).filter(
+      (el) => !el.closest('[data-grok-composer], [role="menu"]')
+    );
   }
 
   function findPlayButton(img) {
@@ -109,7 +126,7 @@
 
   function getPollRow(input) {
     let row = input;
-    while (row.parentElement && row.parentElement.querySelectorAll('input[name^="Choice"]').length === 1) {
+    while (row.parentElement && getPollInputs(row.parentElement).length === 1) {
       row = row.parentElement;
     }
     return row;
@@ -118,7 +135,7 @@
   async function save(root) {
     const failed = [];
     const draft = { files: [], pollFiles: [] };
-    const choices = Array.from(root.querySelectorAll('input[name^="Choice"]'));
+    const choices = getPollInputs(root);
 
     if (choices.length > 0) {
       for (let i = 0; i < choices.length; i++) {
@@ -171,10 +188,19 @@
   }
 
   async function restoreFiles(getRoot, files) {
-    const input = await waitFor(
-      () => getRoot().querySelector('input[data-testid="fileInput"]:not([disabled])'),
-      4000
-    );
+    const findFileInput = () => {
+      const root = getRoot();
+      if (!root) return null;
+      const legacy = root.querySelector('input[data-testid="fileInput"]:not([disabled])');
+      if (legacy) return legacy;
+      const current = root.querySelector('input[type="file"][multiple]:not([disabled])');
+      if (current) return current;
+      // Inline/modal roots can contain several post editors; prefer the one
+      // under the active [data-compose-post-id].
+      const post = root.querySelector('[data-compose-post-id]');
+      return post?.querySelector('input[type="file"]:not([accept*=".srt"]):not([disabled])') || null;
+    };
+    const input = await waitFor(findFileInput, 4000);
     if (!input) return false;
     setInputFiles(input, files);
     return Boolean(await waitFor(() => getMediaElements(getRoot()).length >= files.length, 10000));
@@ -182,7 +208,7 @@
 
   async function restorePollFiles(getRoot, pollFiles) {
     const getRow = (index) => {
-      const choice = getRoot().querySelectorAll('input[name^="Choice"]')[index];
+      const choice = getPollInputs(getRoot())[index];
       return choice ? getPollRow(choice) : null;
     };
     let ok = true;

@@ -6,7 +6,26 @@
   // The player requests the poster as ?format=jpg&name=..., the API lists it as .jpg.
   const posterKey = (url) => url.split('?')[0].replace(/\.\w+$/, '');
 
-  const getVideoUrl = (player) => videoUrls.get(posterKey(player.querySelector('video')?.poster || ''));
+  function findPlayer(video) {
+    const helper = window.__BetterXD?.getVideoPlayer;
+    const fromHelper = helper ? helper(video) : null;
+    return (
+      fromHelper ||
+      video.closest('[data-press-control][role="group"]') ||
+      video.closest('[data-testid="videoPlayer"]') ||
+      video.closest('[data-press-control]') ||
+      video.parentElement
+    );
+  }
+
+  function getVideoUrl(player) {
+    const videos = Array.from(player.querySelectorAll('video'));
+    for (const video of videos) {
+      const url = videoUrls.get(posterKey(video.poster || ''));
+      if (url) return url;
+    }
+    return undefined;
+  }
 
   async function download(player) {
     try {
@@ -17,13 +36,43 @@
   }
 
   function applyVideoDownload() {
+    const players = new Set();
+    // New X renders both regular videos and GIFs as <video> inside a
+    // [data-press-control][role="group"] player; old videoPlayer testids are gone.
+    for (const video of document.querySelectorAll('video')) {
+      const player = findPlayer(video);
+      if (!player) continue;
+      player.setAttribute('data-bx-video-player', '');
+      players.add(player);
+    }
     for (const player of document.querySelectorAll('[data-testid="videoPlayer"]')) {
+      players.add(player);
+    }
+
+    for (const player of players) {
       const existing = player.querySelector('.bx-video-download');
       if (!st.state.settings.showVideoDownload || !getVideoUrl(player)) {
         existing?.remove();
         continue;
       }
       if (existing) continue;
+      // The new player root is a static group; its child .relative is the
+      // video box, so mount the absolute button there. If a future DOM changes,
+      // fall back to the player itself and ensure it is a containing block.
+      const relativeChild = Array.from(player.children).find((child) => {
+        if (!child.querySelector?.('video')) return false;
+        try {
+          return getComputedStyle(child).position !== 'static';
+        } catch {
+          return false;
+        }
+      });
+      let mount = relativeChild || player;
+      if (mount === player) {
+        try {
+          if (getComputedStyle(player).position === 'static') player.style.position = 'relative';
+        } catch {}
+      }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'bx-video-download';
@@ -37,7 +86,7 @@
       });
       // Keep Enter and Space from reaching X's player shortcuts.
       btn.addEventListener('keydown', (event) => event.stopPropagation());
-      player.appendChild(btn);
+      mount.appendChild(btn);
     }
   }
 

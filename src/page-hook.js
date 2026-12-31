@@ -12,16 +12,25 @@
       return;
     }
     const profile = [obj.core, obj.legacy, obj].find(
-      (p) => typeof p?.screen_name === 'string' && typeof p.created_at === 'string'
+      (p) =>
+        typeof p?.screen_name === 'string' &&
+        (typeof p.created_at === 'string' || typeof p.created_at_ms === 'number')
     );
     if (profile && !profile.full_text) {
-      const ts = Date.parse(profile.created_at);
+      const ts =
+        typeof profile.created_at_ms === 'number'
+          ? profile.created_at_ms
+          : Date.parse(profile.created_at);
       if (!Number.isNaN(ts)) {
-        const relation = obj.relationship_perspectives || profile;
+        const relation = obj.relationship_perspectives || profile.relationship_perspectives || profile;
+        const following =
+          relation.following ?? obj.is_following ?? profile.is_following ?? profile.following;
+        const followedBy =
+          relation.followed_by ?? obj.is_followed_by ?? profile.followed_by;
         out[profile.screen_name.toLowerCase()] = {
           createdAt: ts,
-          following: Boolean(relation.following),
-          followedBy: Boolean(relation.followed_by),
+          following: Boolean(following),
+          followedBy: Boolean(followedBy),
         };
       }
     }
@@ -42,6 +51,7 @@
   }
 
   const RECOMMENDED = /recommend|magic_rec/;
+  const COMMUNITY_NOTE = /birdwatch|community[_ -]?note/;
 
   function classifyNotificationEntry(item, notifications) {
     const element = String(item.clientEventInfo?.element || '').toLowerCase();
@@ -55,14 +65,154 @@
     return 'other';
   }
 
+  function getFiber(node) {
+    if (!node || typeof node !== 'object') return null;
+    const key = Object.keys(node).find((name) => name.startsWith('__reactFiber$'));
+    return key ? node[key] : null;
+  }
+
+  function pushSignal(value, out) {
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) out.push(trimmed);
+      return;
+    }
+    if (!value || typeof value !== 'object') return;
+    if (typeof value.id === 'string') out.push(value.id);
+    if (typeof value.icon === 'string') out.push(value.icon);
+    if (typeof value.type === 'string') out.push(value.type);
+  }
+
+  function collectNotificationSignals(obj, out, depth, seen) {
+    if (!obj || typeof obj !== 'object' || depth > 4 || seen.has(obj)) return;
+    seen.add(obj);
+
+    pushSignal(obj.icon, out);
+    const content = obj.content;
+    if (content && typeof content === 'object') {
+      pushSignal(content.icon, out);
+      pushSignal(content.notification?.icon, out);
+    }
+    if (obj.notification && typeof obj.notification === 'object') {
+      pushSignal(obj.notification.icon, out);
+    }
+    if (obj.itemContent && typeof obj.itemContent === 'object') {
+      pushSignal(obj.itemContent.icon, out);
+      pushSignal(obj.itemContent.notification?.icon, out);
+    }
+
+    const element =
+      obj.itemMetadata?.clientEventInfo?.element ??
+      obj.itemMetadata?.client_event_info?.element ??
+      obj.clientEventInfo?.element ??
+      obj.client_event_info?.element ??
+      content?.itemMetadata?.clientEventInfo?.element ??
+      null;
+    if (typeof element === 'string' && element) out.push(element);
+
+    for (const message of [
+      obj.message,
+      obj.rich_message,
+      obj.richMessage,
+      obj.social_context,
+      obj.socialContext,
+    ]) {
+      if (typeof message === 'string') out.push(message);
+      else if (message && typeof message.text === 'string') out.push(message.text);
+    }
+
+    const nested = [
+      obj.notification,
+      obj.itemContent,
+      obj.item,
+      obj.entry,
+      content?.notification,
+      content?.item,
+      content?.itemContent,
+      content?.content,
+      obj.data,
+      obj.record,
+    ];
+    for (const next of nested) {
+      if (next && typeof next === 'object' && next !== obj) {
+        collectNotificationSignals(next, out, depth + 1, seen);
+      }
+    }
+  }
+
+  function readNotificationSignals(article) {
+    let fiber = getFiber(article);
+    if (!fiber && typeof article.closest === 'function') {
+      const host = article.closest('[data-href]');
+      if (host) fiber = getFiber(host);
+    }
+    const out = [];
+    const seenProps = new Set();
+    const seenObjects = new Set();
+    let steps = 0;
+    while (fiber && steps < 60) {
+      steps += 1;
+      const props = fiber.memoizedProps;
+      if (props && typeof props === 'object' && !seenProps.has(props)) {
+        seenProps.add(props);
+        if (props.entry) collectNotificationSignals(props.entry, out, 0, seenObjects);
+        if (props.notification) collectNotificationSignals(props.notification, out, 0, seenObjects);
+        if (props.item) collectNotificationSignals(props.item, out, 0, seenObjects);
+        if (props.itemContent) collectNotificationSignals(props.itemContent, out, 0, seenObjects);
+        if (props.content) collectNotificationSignals(props.content, out, 0, seenObjects);
+        if (props.data) collectNotificationSignals(props.data, out, 0, seenObjects);
+        if (props.record) collectNotificationSignals(props.record, out, 0, seenObjects);
+        if (props.client_event_info || props.clientEventInfo || props.icon) {
+          collectNotificationSignals(props, out, 0, seenObjects);
+        }
+      }
+      fiber = fiber.return;
+    }
+    return out;
+  }
+
+  function getNotificationArticles() {
+    let primary = null;
+    try {
+      primary =
+        typeof document.querySelector === 'function'
+          ? document.querySelector('main') || document.querySelector('[data-testid="primaryColumn"]')
+          : null;
+    } catch {
+      primary = null;
+    }
+    const scope = primary || document;
+    let articles = [];
+    try {
+      articles = Array.from(scope.querySelectorAll('article[aria-labelledby]')).filter(
+        (article) =>
+          !(typeof article.closest === 'function' && article.closest('[role="article"]'))
+      );
+    } catch {
+      articles = [];
+    }
+    if (articles.length === 0) {
+      try {
+        articles = Array.from(scope.querySelectorAll('article[data-testid="notification"]'));
+      } catch {
+        articles = [];
+      }
+    }
+    return Array.from(new Set(articles));
+  }
+
   // X's own notification type is only reachable through React props, which content scripts cannot see.
   window.addEventListener('bx:tag-notifs', () => {
-    for (const article of document.querySelectorAll('article[data-testid="notification"]')) {
-      let fiber = article[Object.keys(article).find((key) => key.startsWith('__reactFiber$'))];
-      while (fiber && !fiber.memoizedProps?.entry) fiber = fiber.return;
-      const entry = fiber?.memoizedProps.entry;
-      const type = `${entry?.itemMetadata?.clientEventInfo?.element} ${entry?.content?.icon}`;
-      article.toggleAttribute('data-bx-notif-recommended', RECOMMENDED.test(type.toLowerCase()));
+    for (const article of getNotificationArticles()) {
+      const type = readNotificationSignals(article).join(' ').toLowerCase();
+      const recommended = RECOMMENDED.test(type);
+      if (typeof article.toggleAttribute === 'function') {
+        article.toggleAttribute('data-bx-notif-recommended', recommended);
+      }
+      if (typeof article.setAttribute === 'function') {
+        if (COMMUNITY_NOTE.test(type)) article.setAttribute('data-bx-notif-community', '1');
+        else article.removeAttribute?.('data-bx-notif-community');
+      }
     }
   });
 
@@ -115,28 +265,101 @@
   ];
   let apiHeaders = null;
 
-  function isOwnApiUrl(url) {
+  function parseUrl(url) {
     try {
-      const u = new URL(url, location.href);
-      return u.origin === location.origin && u.pathname.startsWith('/i/api/');
+      return new URL(url, location.href);
     } catch {
-      return false;
+      return null;
     }
   }
 
-  window.addEventListener('bx:request-notif-counts', async () => {
+  function isOwnApiUrl(url) {
+    const u = parseUrl(url);
+    if (!u) return false;
+    if (u.hostname === 'api.x.com' || u.hostname === 'api.twitter.com') return true;
+    return (
+      u.origin === location.origin &&
+      (u.pathname.startsWith('/i/api/') || u.pathname.startsWith('/i/jfapi/'))
+    );
+  }
+
+  function isSniffableUrl(url) {
+    if (!isOwnApiUrl(url)) return false;
+    const u = parseUrl(url);
+    if (!u) return false;
+    return (
+      u.pathname.includes('/graphql/') ||
+      u.pathname.startsWith('/i/api/graphql/') ||
+      u.pathname.startsWith('/i/api/2/') ||
+      u.pathname.includes('/account/multi/list.json')
+    );
+  }
+
+  function headersToObject(headers) {
+    const out = {};
+    if (!headers) return out;
+    try {
+      if (typeof Headers !== 'undefined' && headers instanceof Headers) {
+        headers.forEach((value, key) => {
+          out[String(key).toLowerCase()] = String(value);
+        });
+      } else if (Array.isArray(headers)) {
+        for (const pair of headers) {
+          if (pair && pair.length >= 2) out[String(pair[0]).toLowerCase()] = String(pair[1]);
+        }
+      } else if (typeof headers.forEach === 'function') {
+        headers.forEach((value, key) => {
+          out[String(key).toLowerCase()] = String(value);
+        });
+      } else if (typeof headers === 'object') {
+        for (const [key, value] of Object.entries(headers)) {
+          out[String(key).toLowerCase()] = String(value);
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  function captureApiHeaders(headers, url) {
+    if (!isOwnApiUrl(url)) return;
+    const parsed = headersToObject(headers);
+    const next = { ...(apiHeaders || {}) };
+    for (const key of API_HEADERS) {
+      if (parsed[key]) next[key] = parsed[key];
+    }
+    if (next.authorization && next['x-csrf-token']) {
+      if (!next['x-twitter-active-user']) next['x-twitter-active-user'] = 'yes';
+      if (!next['x-twitter-auth-type']) next['x-twitter-auth-type'] = 'OAuth2Session';
+      apiHeaders = next;
+    }
+  }
+
+  window.addEventListener('bx:request-notif-counts', async (event) => {
+    const badge = Number(event?.detail?.badge) || 0;
     for (let i = 0; i < 40 && !apiHeaders; i++) await new Promise((r) => setTimeout(r, 250));
-    if (!apiHeaders) return;
+    if (!apiHeaders) {
+      if (badge > 0) {
+        window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: { other: badge } }));
+      }
+      return;
+    }
     try {
       const res = await origFetch.call(
         window,
         '/i/api/2/notifications/all.json?count=40&include_tweet_replies=1',
         { headers: apiHeaders, credentials: 'include' }
       );
-      if (!res.ok) return;
-      const counts = countUnreadNotifications(await res.json());
-      if (counts) window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: counts }));
+      if (res.ok) {
+        const counts = countUnreadNotifications(await res.json());
+        if (counts) {
+          window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: counts }));
+          return;
+        }
+      }
     } catch {}
+    if (badge > 0) {
+      window.dispatchEvent(new CustomEvent('bx:notif-counts', { detail: { other: badge } }));
+    }
   });
 
   function sniffJsonResponse(url, text) {
@@ -160,7 +383,7 @@
       } catch {}
       return;
     }
-    if (url.includes('/i/api/graphql/') || url.includes('/i/api/2/')) {
+    if (isSniffableUrl(url) && (url.includes('/graphql/') || url.includes('/i/api/2/'))) {
       const wantsUserMeta = text.includes('created_at');
       const hasVideo = text.includes('"video_info"');
       if (!wantsUserMeta && !hasVideo) return;
@@ -184,13 +407,17 @@
   const origFetch = window.fetch;
   window.fetch = function (...args) {
     const req = args[0];
-    const url = typeof req === 'string' ? req : req?.url || '';
+    const init = args[1] || {};
+    const url =
+      typeof req === 'string'
+        ? req
+        : req?.url || (typeof Request !== 'undefined' && req instanceof Request ? req.url : String(req || ''));
+    const requestHeaders =
+      init.headers ||
+      (typeof Request !== 'undefined' && req instanceof Request ? req.headers : null);
+    captureApiHeaders(requestHeaders, url);
     const p = origFetch.apply(this, args);
-    if (
-      url.includes('/i/api/graphql/') ||
-      url.includes('/i/api/2/') ||
-      url.includes('/account/multi/list.json')
-    ) {
+    if (isSniffableUrl(url)) {
       p.then((res) => {
         try {
           res
@@ -214,7 +441,7 @@
     if (API_HEADERS.includes(key) && isOwnApiUrl(xhrUrls.get(this) || '')) {
       const headers = { ...xhrHeaders.get(this), [key]: value };
       xhrHeaders.set(this, headers);
-      if (headers.authorization && headers['x-csrf-token']) apiHeaders = headers;
+      captureApiHeaders(headers, xhrUrls.get(this) || '');
     }
     return origSetHeader.apply(this, arguments);
   };
@@ -227,11 +454,7 @@
 
   XMLHttpRequest.prototype.send = function () {
     const url = xhrUrls.get(this) || '';
-    if (
-      url.includes('/i/api/graphql/') ||
-      url.includes('/i/api/2/') ||
-      url.includes('/account/multi/list.json')
-    ) {
+    if (isSniffableUrl(url)) {
       this.addEventListener('load', function () {
         try {
           if (this.responseType === '' || this.responseType === 'text') {

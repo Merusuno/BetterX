@@ -13,12 +13,33 @@
     'rgb(0, 186, 124)': '#ffffff',
   };
 
+  function getNotificationsLink() {
+    return (
+      window.__BetterXD?.getNotificationsLink?.() ||
+      document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]') ||
+      document.querySelector(
+        'nav a[href="/notifications"], nav a[href^="/notifications?"], nav a[href^="/notifications/"]'
+      )
+    );
+  }
+
   function applyAccent(bubble, anchor) {
-    const candidates = [
-      ...anchor.querySelectorAll('[aria-live]'),
-      ...document.querySelectorAll('[data-testid="primaryColumn"] [role="tab"][aria-selected="true"] div'),
-    ];
+    const primary = document.querySelector('main') || document.querySelector('[data-testid="primaryColumn"]');
+    const candidates = [];
+    if (anchor) {
+      candidates.push(...anchor.querySelectorAll('[aria-live], [data-icon], svg'));
+      candidates.push(anchor);
+    }
+    if (primary) {
+      candidates.push(
+        ...primary.querySelectorAll('[role="tab"][aria-selected="true"], [role="tab"][aria-selected="true"] *')
+      );
+    }
+    candidates.push(
+      ...document.querySelectorAll('[data-testid="primaryColumn"] [role="tab"][aria-selected="true"] div')
+    );
     for (const el of candidates) {
+      if (!el || typeof getComputedStyle !== 'function') continue;
       const color = getComputedStyle(el).backgroundColor;
       if (!X_ACCENTS[color]) continue;
       bubble.style.setProperty('--bx-bubble-bg', color);
@@ -40,6 +61,17 @@
       fn();
     };
     document.addEventListener('visibilitychange', onChange);
+  }
+
+  function getAnchorRect(anchor) {
+    if (!anchor) return null;
+    const first = anchor.firstElementChild?.getBoundingClientRect?.();
+    if (first?.width) return first;
+    const svg = anchor.querySelector?.('svg');
+    const iconRect = svg?.parentElement?.getBoundingClientRect?.();
+    if (iconRect?.width) return iconRect;
+    const full = anchor.getBoundingClientRect?.();
+    return full?.width ? full : null;
   }
 
   function dismissBubble() {
@@ -65,8 +97,8 @@
     ].filter((e) => e.count > 0);
     if (entries.length === 0) return;
 
-    const anchor = document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]');
-    const rect = (anchor?.firstElementChild || anchor)?.getBoundingClientRect();
+    const anchor = getNotificationsLink();
+    const rect = getAnchorRect(anchor);
     if (!rect?.width) {
       if (attempt < 20) setTimeout(() => renderBubble(counts, attempt + 1), 300);
       return;
@@ -115,11 +147,40 @@
     hideTimer = setTimeout(dismissBubble, 6000);
   }
 
+  function parseBadgeCount(text) {
+    if (typeof text !== 'string') return null;
+    const value = text.replace(/\u00a0/g, ' ').trim();
+    if (!value) return null;
+    const patterns = [
+      /(\d[\d,]*)\s*(?:unread|new|未読|件)/i,
+      /(?:unread|未読)[^\d]{0,12}(\d[\d,]*)/i,
+      /[\(（]\s*(\d[\d,]*)/,
+    ];
+    for (const pattern of patterns) {
+      const match = value.match(pattern);
+      if (match) return Number(match[1].replace(/,/g, ''));
+    }
+    const pure = value.match(/^(\d[\d,]*)\+?$/);
+    if (pure) return Number(pure[1].replace(/,/g, ''));
+    return null;
+  }
+
   function readBadge() {
-    const link = document.querySelector('a[data-testid="AppTabBar_Notifications_Link"]');
+    const link = getNotificationsLink();
     if (!link) return null;
-    const digits = (link.querySelector('[aria-live]')?.textContent || '').match(/\d+/);
-    return digits ? Number(digits[0]) : 0;
+    let count = parseBadgeCount(link.getAttribute?.('aria-label') || link.getAttribute?.('title') || '');
+    if (count === null && link.querySelectorAll) {
+      for (const el of link.querySelectorAll('[aria-label], [aria-live], [data-testid="unreadBadge"]')) {
+        count = parseBadgeCount(el.getAttribute?.('aria-label') || el.textContent || '');
+        if (count !== null) break;
+      }
+    }
+    if (count === null) {
+      const text = (link.textContent || '').replace(/\s+/g, ' ');
+      const match = text.match(/(\d[\d,]*)\+?/);
+      count = match ? Number(match[1].replace(/,/g, '')) : 0;
+    }
+    return count;
   }
 
   function checkBadge() {
@@ -128,7 +189,7 @@
     const increased = badge > lastBadge;
     lastBadge = badge;
     if (!increased || isOnNotifications() || !st.state.settings.notifications?.showNotifBubble) return;
-    window.dispatchEvent(new CustomEvent('bx:request-notif-counts'));
+    window.dispatchEvent(new CustomEvent('bx:request-notif-counts', { detail: { badge } }));
   }
 
   window.addEventListener('bx:notif-counts', (event) => {

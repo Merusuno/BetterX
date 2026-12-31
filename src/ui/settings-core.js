@@ -602,6 +602,9 @@
     for (const el of document.querySelectorAll('.bx-hidden-native')) {
       el.classList.remove('bx-hidden-native');
     }
+    for (const el of document.querySelectorAll('[data-bx-settings-host]')) {
+      el.removeAttribute('data-bx-settings-host');
+    }
   }
 
   let savedNativeTitle = null;
@@ -629,6 +632,49 @@
     renderPanelState(true);
   }
 
+  function getTabWraps() {
+    return Array.from(document.querySelectorAll('#betterx-settings-tab-wrap, [data-bx-settings-tab-wrap]'));
+  }
+
+  function getTabClickable(wrap) {
+    if (!wrap) return null;
+    if (wrap.matches?.('a, button')) return wrap;
+    return wrap.querySelector('a, button') || null;
+  }
+
+  function syncTabActiveState(active) {
+    const on = Boolean(active);
+    for (const wrap of getTabWraps()) {
+      wrap.classList.toggle('is-active', on);
+      const clickable = getTabClickable(wrap);
+      if (!clickable) continue;
+      if (clickable.getAttribute('role') === 'tab') {
+        clickable.setAttribute('aria-selected', on ? 'true' : 'false');
+      } else if (on) {
+        clickable.setAttribute('aria-current', 'page');
+      } else {
+        clickable.removeAttribute('aria-current');
+      }
+      if (on) clickable.setAttribute('data-bx-active', '1');
+      else clickable.removeAttribute('data-bx-active');
+    }
+  }
+
+  function bindTabWrapClick(wrap) {
+    if (!wrap || wrap.dataset.bxClickBound === '1') return;
+    wrap.dataset.bxClickBound = '1';
+    wrap.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+        openView('home', true);
+      },
+      true
+    );
+  }
+
   function closePanel(clearHash = true) {
     st.state.activeView = null;
     if (savedNativeTitle !== null) {
@@ -642,42 +688,196 @@
     if (existing) existing.remove();
     restoreHiddenNativeElements();
 
-    const navSection = document.querySelector('section[aria-labelledby="root-header"]');
-    if (navSection) navSection.classList.remove('bx-active-override');
-
-    const tabWrap = document.getElementById('betterx-settings-tab-wrap');
-    if (tabWrap) {
-      tabWrap.classList.remove('is-active');
-      const btn = tabWrap.querySelector('button');
-      if (btn) btn.setAttribute('aria-selected', 'false');
+    for (const navSection of document.querySelectorAll('section[aria-labelledby="root-header"]')) {
+      navSection.classList.remove('bx-active-override');
     }
+
+    syncTabActiveState(false);
   }
 
   function rerenderIfOpen() {
     if (st.state.activeView) renderPanelState(true);
   }
 
-  function renderPanelState(forceRebuild = false) {
+  function isOurNode(el) {
+    return Boolean(el?.closest?.('#betterx-settings-panel, #betterx-settings-tab-wrap, [data-bx-settings-tab-wrap]'));
+  }
+
+  function getLegacySections() {
     const navSection = document.querySelector('section[aria-labelledby="root-header"]');
     const detailSection = document.querySelector('section[aria-labelledby="detail-header"]');
-    const tabWrap = document.getElementById('betterx-settings-tab-wrap');
-    const view = st.state.activeView;
+    return { navSection, detailSection };
+  }
 
+  // New X settings navigation: <nav> with a <ul role="list"> of route links
+  // (there is no role="tablist" in the settings navigation anymore).
+  function findSettingsNavContainer() {
+    const globalNav = window.__BetterXD?.getNav?.();
+    const own = (el) => Boolean(el && (el === globalNav || globalNav?.contains(el) || isOurNode(el)));
+    const linkSel = 'a[href^="/settings/"], a[href^="/i/verified/settings"]';
+    const navs = Array.from(document.querySelectorAll('nav')).filter((nav) => !own(nav));
+
+    for (const nav of navs) {
+      if (nav.querySelectorAll(linkSel).length >= 2) {
+        return nav.querySelector('ul[role="list"]') || nav;
+      }
+    }
+
+    for (const nav of navs) {
+      const list = nav.querySelector('ul[role="list"]');
+      if (!list) continue;
+      const items = list.querySelectorAll(':scope > li').length;
+      if (items >= 4 && nav.querySelector('a[href^="/settings"], a[href^="/i/verified/settings"]')) {
+        return list;
+      }
+    }
+
+    for (const list of document.querySelectorAll('ul[role="list"], [role="list"]')) {
+      if (own(list)) continue;
+      if (list.querySelectorAll(linkSel).length >= 2) return list;
+    }
+
+    for (const nav of navs) {
+      const label = (nav.getAttribute('aria-label') || '').toLowerCase();
+      if (label.includes('settings') || label.includes('設定')) {
+        return nav.querySelector('ul[role="list"]') || nav;
+      }
+    }
+    return null;
+  }
+
+  // Last-resort fallback for an unknown settings layout that still exposes a tablist.
+  function findGenericSettingsTablist() {
+    if (!st.isSettingsPage()) return null;
+    const globalNav = window.__BetterXD?.getNav?.();
+    for (const tablist of document.querySelectorAll('[role="tablist"]')) {
+      if (isOurNode(tablist)) continue;
+      if (globalNav?.contains(tablist)) continue;
+      const host = tablist.closest('main, [role="dialog"], section');
+      if (host) return tablist;
+    }
+    return null;
+  }
+
+  function findSettingsPanelLayout() {
+    const legacy = getLegacySections();
+    if (legacy.navSection || legacy.detailSection) {
+      const targetHost = legacy.detailSection || legacy.navSection;
+      if (targetHost) {
+        return {
+          mode: 'legacy',
+          navSection: legacy.navSection,
+          targetHost,
+          hostKind: legacy.detailSection ? 'legacy-detail' : 'legacy-root',
+          isSingleColumn: !legacy.detailSection,
+        };
+      }
+    }
+
+    // New X settings frame renders screens as sibling <section data-settings-screen> elements
+    // inside one relative overflow-hidden host.
+    const screens = Array.from(document.querySelectorAll('section[data-settings-screen]')).filter(
+      (section) => !section.closest('#betterx-settings-panel')
+    );
+    if (screens.length) {
+      const active =
+        screens.find(
+          (section) =>
+            section.getAttribute('aria-hidden') !== 'true' && !section.hasAttribute('inert')
+        ) || screens[0];
+      const targetHost = active?.parentElement;
+      if (targetHost) {
+        const navContainer = findSettingsNavContainer();
+        const navEl = navContainer ? navContainer.closest('nav') || navContainer : null;
+        return {
+          mode: 'new',
+          targetHost,
+          hostKind: 'screens',
+          isSingleColumn: Boolean(navEl && targetHost.contains(navEl)),
+          navContainer,
+        };
+      }
+    }
+
+    // Some settings screens expose only the scroller wrapper.
+    const scroller = document.querySelector('[data-settings-scroller]');
+    if (scroller && !scroller.closest('#betterx-settings-panel')) {
+      const navContainer = findSettingsNavContainer();
+      const navEl = navContainer ? navContainer.closest('nav') || navContainer : null;
+      return {
+        mode: 'new',
+        targetHost: scroller,
+        hostKind: 'scroller',
+        isSingleColumn: !navEl || scroller.contains(navEl),
+        navContainer,
+      };
+    }
+
+    const genericTablist = findGenericSettingsTablist();
+    if (genericTablist) {
+      const section = genericTablist.closest('section');
+      const main = genericTablist.closest('main, [data-testid="primaryColumn"]');
+      const dialog = genericTablist.closest('[role="dialog"]');
+      const targetHost = section || main || dialog || genericTablist.parentElement;
+      if (targetHost) {
+        const navContainer = findSettingsNavContainer();
+        return {
+          mode: 'generic',
+          targetHost,
+          hostKind: 'section',
+          isSingleColumn: true,
+          navContainer,
+          tablist: genericTablist,
+        };
+      }
+    }
+
+    const navContainer = findSettingsNavContainer();
+    if (navContainer) {
+      const navEl = navContainer.closest('nav') || navContainer;
+      const main = document.querySelector('main, [data-testid="primaryColumn"]');
+      const dialog = navContainer.closest('[role="dialog"]');
+      const targetHost = main || dialog || navContainer.parentElement;
+      if (targetHost) {
+        return {
+          mode: 'new',
+          targetHost,
+          hostKind: targetHost === main ? 'main' : 'container',
+          isSingleColumn: targetHost.contains(navEl),
+          navContainer,
+        };
+      }
+    }
+    return null;
+  }
+
+  function renderPanelState(forceRebuild = false) {
+    const view = st.state.activeView;
     if (!view) {
       closePanel(false);
       return;
     }
 
-    if (navSection) navSection.classList.add('bx-active-override');
-    if (tabWrap) {
-      tabWrap.classList.add('is-active');
-      const btn = tabWrap.querySelector('button');
-      if (btn) btn.setAttribute('aria-selected', 'true');
-    }
+    const layout = findSettingsPanelLayout();
+    const legacy = getLegacySections();
+    if (legacy.navSection) legacy.navSection.classList.add('bx-active-override');
+    syncTabActiveState(true);
 
-    const targetHost = detailSection || navSection;
-    if (!targetHost) return;
-    const isSingleColumn = !detailSection;
+    if (!layout || !layout.targetHost) return;
+    const targetHost = layout.targetHost;
+
+    for (const el of document.querySelectorAll('[data-bx-settings-host]')) {
+      if (el !== targetHost && !el.contains(targetHost) && !targetHost.contains(el)) {
+        el.removeAttribute('data-bx-settings-host');
+      }
+    }
+    targetHost.setAttribute('data-bx-settings-host', layout.hostKind || 'generic');
+
+    // If the host changed (e.g. settings finished rendering after the panel opened),
+    // restore native nodes hidden under the previous host before hiding the new one.
+    for (const el of document.querySelectorAll('.bx-hidden-native')) {
+      if (el.parentElement !== targetHost) el.classList.remove('bx-hidden-native');
+    }
 
     for (const child of Array.from(targetHost.children)) {
       if (child.id === 'betterx-settings-panel') continue;
@@ -701,12 +901,147 @@
       document.title = getTitleForView(view);
       panel.dataset.bxView = view;
       panel.textContent = '';
-      if (view === 'home') panel.appendChild(buildHomeView(isSingleColumn));
+      if (view === 'home') panel.appendChild(buildHomeView(layout.isSingleColumn));
       else if (view === 'sidebar') panel.appendChild(buildSidebarEditorView(panel));
       else if (view === 'right') panel.appendChild(buildRightSidebarView());
       else if (view === 'notifications') panel.appendChild(buildNotificationsView());
       else if (view === 'profile') panel.appendChild(buildProfileView());
     }
+  }
+
+  function pickTemplateItem(container) {
+    const items = Array.from(container.querySelectorAll('li, [role="listitem"]')).filter(
+      (li) =>
+        !li.matches('[role="presentation"]') &&
+        !isOurNode(li) &&
+        !li.querySelector('hr') &&
+        li.querySelector('a[href], button')
+    );
+    if (items.length) {
+      const preferred = [
+        '/settings/notifications',
+        '/settings/display',
+        '/settings/accessibility',
+        '/settings/privacy_and_safety',
+      ];
+      for (const p of preferred) {
+        const hit = items.find((li) => li.querySelector(`a[href="${p}"]`));
+        if (hit) return hit;
+      }
+      const simple = items.find((li) => {
+        const a = li.querySelector('a[href]');
+        if (!a) return false;
+        const href = a.getAttribute('href') || '';
+        return href.startsWith('/settings/') && !(li.textContent || '').includes('@');
+      });
+      if (simple) return simple;
+      const linkItem = items.find((li) => li.querySelector('a[href]'));
+      return linkItem || items[0];
+    }
+    const direct = Array.from(container.children).filter(
+      (el) =>
+        !isOurNode(el) &&
+        (el.matches('a[href], button') || el.querySelector?.('a[href], button'))
+    );
+    return direct[0] || null;
+  }
+
+  function replaceTabLabel(root, label) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeValue && node.nodeValue.trim()) nodes.push(node);
+    }
+    if (!nodes.length) {
+      const span = document.createElement('span');
+      span.textContent = label;
+      root.appendChild(span);
+      return;
+    }
+    nodes[0].nodeValue = label;
+    for (let i = 1; i < nodes.length; i++) nodes[i].nodeValue = '';
+  }
+
+  function buildLegacyTabWrap(container) {
+    let tabEl;
+    const templateTab = container.querySelector('a[role="tab"]');
+    if (templateTab) {
+      tabEl = templateTab.cloneNode(true);
+      tabEl.removeAttribute('href');
+      tabEl.removeAttribute('data-testid');
+      tabEl.removeAttribute('aria-current');
+      tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
+      tabEl.style.cursor = 'pointer';
+      for (const el of tabEl.querySelectorAll('[id]')) el.removeAttribute('id');
+      replaceTabLabel(tabEl, 'BetterX');
+    } else {
+      tabEl = document.createElement('button');
+      tabEl.type = 'button';
+      tabEl.className = 'bx-settings-tab';
+      tabEl.setAttribute('role', 'tab');
+      tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = 'BetterX';
+      tabEl.appendChild(titleSpan);
+      tabEl.appendChild(cfg.createUiIcon('chevron_right', 'bx-settings-tab-chevron'));
+    }
+
+    const wrap = document.createElement('div');
+    wrap.id = 'betterx-settings-tab-wrap';
+    wrap.className = 'bx-settings-tab-wrap';
+    wrap.dataset.bxSettingsTabWrap = '1';
+    wrap.appendChild(tabEl);
+    bindTabWrapClick(wrap);
+    return wrap;
+  }
+
+  function buildNewTabWrap(container) {
+    const template = pickTemplateItem(container);
+    let wrap;
+    if (template) {
+      const cloned = template.cloneNode(true);
+      if (cloned.matches('a, button')) {
+        wrap = document.createElement('div');
+        wrap.appendChild(cloned);
+      } else {
+        wrap = cloned;
+      }
+      wrap.removeAttribute('id');
+      for (const el of wrap.querySelectorAll('[id]')) el.removeAttribute('id');
+      for (const el of wrap.querySelectorAll('[aria-current], [aria-selected]')) {
+        el.removeAttribute('aria-current');
+        el.removeAttribute('aria-selected');
+      }
+      const clickable = getTabClickable(wrap);
+      if (clickable) {
+        if (clickable.tagName === 'A') {
+          clickable.setAttribute('href', '#betterx');
+          clickable.removeAttribute('target');
+          clickable.removeAttribute('rel');
+        }
+        clickable.setAttribute('data-bx-settings-tab', '1');
+      }
+      replaceTabLabel(wrap, 'BetterX');
+    } else {
+      const isList = container.matches('ul, [role="list"]') || Boolean(container.querySelector('ul, [role="list"]'));
+      wrap = document.createElement(isList ? 'li' : 'div');
+      if (isList) wrap.className = 'mt-1 first:mt-0';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bx-settings-tab';
+      btn.setAttribute('data-bx-settings-tab', '1');
+      const span = document.createElement('span');
+      span.textContent = 'BetterX';
+      btn.appendChild(span);
+      btn.appendChild(cfg.createUiIcon('chevron_right', 'bx-settings-tab-chevron'));
+      wrap.appendChild(btn);
+    }
+    wrap.classList.add('bx-settings-tab-wrap');
+    wrap.dataset.bxSettingsTabWrap = '1';
+    if (!document.getElementById('betterx-settings-tab-wrap')) wrap.id = 'betterx-settings-tab-wrap';
+    bindTabWrapClick(wrap);
+    return wrap;
   }
 
   function ensureSettingsTab() {
@@ -715,17 +1050,36 @@
       return;
     }
 
-    const navSection = document.querySelector('section[aria-labelledby="root-header"]');
-    const tablist = navSection?.querySelector('[role="tablist"]');
-    if (!tablist) return;
+    const legacy = getLegacySections();
+    let mode = null;
+    let container = null;
 
-    if (!tablist.dataset.bxBound) {
-      tablist.dataset.bxBound = '1';
-      tablist.addEventListener(
+    const legacyTablist = legacy.navSection?.querySelector('[role="tablist"]');
+    if (legacyTablist) {
+      mode = 'legacy';
+      container = legacyTablist;
+    } else {
+      const navContainer = findSettingsNavContainer();
+      if (navContainer) {
+        mode = 'new';
+        container = navContainer;
+      } else {
+        const generic = findGenericSettingsTablist();
+        if (generic) {
+          mode = 'legacy';
+          container = generic;
+        }
+      }
+    }
+    if (!container) return;
+
+    if (container.dataset.bxBound !== '1') {
+      container.dataset.bxBound = '1';
+      container.addEventListener(
         'click',
         (event) => {
-          if (event.target?.closest?.('#betterx-settings-tab-wrap')) return;
-          if (event.target?.closest?.('[role="tab"], a') && st.state.activeView) {
+          if (event.target?.closest?.('#betterx-settings-tab-wrap, [data-bx-settings-tab-wrap]')) return;
+          if (event.target?.closest?.('[role="tab"], a, button') && st.state.activeView) {
             closePanel(true);
           }
         },
@@ -733,51 +1087,30 @@
       );
     }
 
-    if (!document.getElementById('betterx-settings-tab-wrap')) {
-      const templateTab = tablist.querySelector('a[role="tab"]');
-      const wrap = document.createElement('div');
-      wrap.id = 'betterx-settings-tab-wrap';
-      wrap.className = 'bx-settings-tab-wrap';
+    for (const wrap of getTabWraps()) {
+      if (wrap.parentElement !== container && !container.contains(wrap)) wrap.remove();
+    }
 
-      let tabEl;
-      if (templateTab) {
-        tabEl = templateTab.cloneNode(true);
-        tabEl.removeAttribute('href');
-        tabEl.removeAttribute('data-testid');
-        tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
-        tabEl.style.cursor = 'pointer';
-        const span = tabEl.querySelector('span');
-        if (span) span.textContent = 'BetterX';
+    let wrap = getTabWraps().find((w) => w.parentElement === container);
+    if (!wrap) {
+      wrap = mode === 'new' ? buildNewTabWrap(container) : buildLegacyTabWrap(container);
+      if (!wrap) return;
+      if (mode === 'new') {
+        container.appendChild(wrap);
       } else {
-        tabEl = document.createElement('button');
-        tabEl.type = 'button';
-        tabEl.className = 'bx-settings-tab';
-        tabEl.setAttribute('role', 'tab');
-        tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
-        const titleSpan = document.createElement('span');
-        titleSpan.textContent = 'BetterX';
-        tabEl.appendChild(titleSpan);
-        tabEl.appendChild(cfg.createUiIcon('chevron_right', 'bx-settings-tab-chevron'));
-      }
-
-      tabEl.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        openView('home', true);
-      });
-
-      wrap.appendChild(tabEl);
-
-      const helpCenterLink = tablist.querySelector('a[href*="support.x.com"]');
-      if (helpCenterLink && helpCenterLink.parentElement === tablist) {
-        tablist.insertBefore(wrap, helpCenterLink);
-      } else {
-        tablist.appendChild(wrap);
+        const helpCenterLink = container.querySelector('a[href*="support.x.com"]');
+        if (helpCenterLink && helpCenterLink.parentElement === container) {
+          container.insertBefore(wrap, helpCenterLink);
+        } else {
+          container.appendChild(wrap);
+        }
       }
     }
+    bindTabWrapClick(wrap);
 
     const hashView = parseViewFromHash();
     if (hashView && !st.state.activeView) st.state.activeView = hashView;
+    syncTabActiveState(Boolean(st.state.activeView));
     if (st.state.activeView) renderPanelState(false);
   }
 

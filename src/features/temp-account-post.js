@@ -19,26 +19,78 @@
     if (existing) existing.remove();
   }
 
+  const SUBMIT_LABEL_RE = /^(post|reply|post all|schedule|update|ポスト|投稿|返信|すべてポスト|すべて投稿|予約|更新|ポストする|投稿する|返信する|予約する|更新する)$/i;
+
+  function isVisible(el) {
+    if (!el) return false;
+    if (el.getClientRects && el.getClientRects().length === 0) return false;
+    try {
+      const style = getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    } catch {
+      return true;
+    }
+  }
+
+  function isSubmitButton(el) {
+    if (!el) return false;
+    if (el.matches?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]')) return true;
+    if (el.tagName !== 'BUTTON' && el.getAttribute?.('data-slot') !== 'xds-button') return false;
+    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    return SUBMIT_LABEL_RE.test(text);
+  }
+
+  function findSubmitButton(root) {
+    if (!root) return null;
+    const legacy = root.querySelector?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]');
+    if (legacy) return legacy;
+    const buttons = Array.from(root.querySelectorAll?.('button') || []).filter(isSubmitButton);
+    return buttons[buttons.length - 1] || null;
+  }
+
+  function findMoreButton(root) {
+    if (!root) return null;
+    return (
+      Array.from(root.querySelectorAll?.('button[aria-label]') || []).find((b) => {
+        if (!isVisible(b)) return false;
+        const label = (b.getAttribute('aria-label') || '').trim();
+        return /^(more|もっと見る|その他)$/i.test(label);
+      }) || null
+    );
+  }
+
   function findComposerRoot(textareaEl) {
     let el = textareaEl?.parentElement;
-    for (let d = 0; d < 25 && el; d++) {
-      if (el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true') return el;
-      if (el.querySelector('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]')) return el;
+    let fallback = null;
+    for (let d = 0; d < 30 && el && el !== document.documentElement; d++) {
+      // 2026 X: the modal composer surface carries data-composer="v1"/"v2".
+      if (el.hasAttribute?.('data-composer')) return el;
+      if (el.getAttribute?.('role') === 'dialog' || el.getAttribute?.('aria-modal') === 'true') return el;
+      if (!fallback && findSubmitButton(el)) fallback = el;
+      if (el === document.body) break;
       el = el.parentElement;
     }
-    return textareaEl?.closest('[role="dialog"], [aria-modal="true"]') || document.body;
+    return (
+      fallback ||
+      textareaEl?.closest?.('[data-composer], [role="dialog"], [aria-modal="true"]') ||
+      textareaEl?.closest?.('[data-compose-post-id]') ||
+      document.body
+    );
   }
 
   function detectQuoteUrl(composerRoot) {
     if (!composerRoot) return null;
-    const quoteCard = composerRoot.querySelector('[data-testid="attachments"] a[href*="/status/"]');
+    const isArticle = (a) => Boolean(a.closest?.('article, [role="article"], [data-testid="tweet"]'));
+    const quoteCard =
+      composerRoot.querySelector('[data-testid="attachments"] a[href*="/status/"]') ||
+      composerRoot.querySelector('[data-compose-post-id] a[href*="/status/"]');
     if (quoteCard) {
       const m = (quoteCard.getAttribute('href') || '').match(/^(\/[^/]+\/status\/\d+)/);
       if (m) return `https://x.com${m[1]}`;
     }
     const dialogLinks = composerRoot.querySelectorAll('div[role="link"] a[href*="/status/"], a[href*="/status/"]');
     for (const a of dialogLinks) {
-      if (a.closest('article[data-testid="tweet"]')) continue;
+      if (isArticle(a)) continue;
       const m = (a.getAttribute('href') || '').match(/^(\/[^/]+\/status\/\d+)/);
       if (m) return `https://x.com${m[1]}`;
     }
@@ -97,8 +149,8 @@
   async function saveComposerDraft(textareaEl) {
     if (!textareaEl) return;
     const composerRoot = findComposerRoot(textareaEl);
-    const text = (textareaEl.innerText || '').trim();
-    const isDialog = Boolean(textareaEl.closest('[role="dialog"], [aria-modal="true"]'));
+    const text = (textareaEl.value || textareaEl.innerText || '').trim();
+    const isDialog = Boolean(textareaEl.closest('[role="dialog"], [aria-modal="true"], [data-composer]'));
     let returnPath = location.pathname + location.search;
 
     const quoteUrl = detectQuoteUrl(composerRoot);
@@ -125,10 +177,28 @@
   }
 
   function findComposerTextarea() {
-    return (
+    const legacy =
       document.querySelector('[role="dialog"] [data-testid="tweetTextarea_0"]') ||
-      document.querySelector('[data-testid="tweetTextarea_0"]')
-    );
+      document.querySelector('[data-testid="tweetTextarea_0"]');
+    if (legacy) return legacy;
+    const selectors = [
+      '[data-composer] textarea[aria-autocomplete="list"]',
+      '[data-compose-post-id] textarea[aria-autocomplete="list"]',
+      '[role="dialog"] textarea[aria-autocomplete="list"]',
+      '[data-composer] textarea[placeholder]',
+      '[data-compose-post-id] textarea[placeholder]',
+      '[role="dialog"] textarea[placeholder]',
+      '[data-composer] textarea',
+      '[data-compose-post-id] textarea',
+      '[role="dialog"] textarea',
+    ];
+    for (const selector of selectors) {
+      const found = Array.from(document.querySelectorAll(selector)).find(
+        (el) => !el.closest('[data-grok-composer]') && isVisible(el)
+      );
+      if (found) return found;
+    }
+    return null;
   }
 
   let dialogWaitStart = 0;
@@ -136,7 +206,7 @@
     const ta = findComposerTextarea();
     if (!ta) return null;
     const expectsDialog = Boolean(payload.quoteUrl) || (payload.returnPath || '').startsWith('/compose/');
-    if (expectsDialog && !ta.closest('[role="dialog"]')) {
+    if (expectsDialog && !ta.closest('[role="dialog"], [aria-modal="true"], [data-composer]')) {
       if (!dialogWaitStart) {
         dialogWaitStart = Date.now();
         setTimeout(tryRestoreComposerDraft, 5100);
@@ -148,16 +218,26 @@
 
   async function restoreText(text, initialTextarea) {
     const compact = (value) => (value || '').replace(/\s+/g, '');
-    const readText = () => compact(findComposerTextarea()?.innerText);
+    const readValue = (ta) => (ta ? `${ta.value ?? ''}\n${ta.innerText ?? ''}` : '');
+    const readText = () => compact(readValue(findComposerTextarea()));
     for (let attempt = 0; attempt < 3; attempt++) {
       const ta = findComposerTextarea() || initialTextarea;
+      if (!ta) return false;
       if (attempt === 0 || !readText()) {
         ta.focus();
         const dt = new DataTransfer();
         dt.setData('text/plain', text);
         ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
       }
-      if (await st.waitFor(() => readText().includes(compact(text)), 1000)) return true;
+      if (await st.waitFor(() => readText().includes(compact(text)), 900)) return true;
+      if (ta.tagName === 'TEXTAREA') {
+        try {
+          const proto = ta instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, 'value').set.call(ta, text);
+          ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+          if (await st.waitFor(() => readText().includes(compact(text)), 500)) return true;
+        } catch {}
+      }
     }
     return false;
   }
@@ -247,6 +327,46 @@
     st.showToast(cfg.t('switchFailedToast'), 5000);
   }
 
+  function findAccountSwitcherButton() {
+    const legacy = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+    if (legacy) return legacy;
+    const nav =
+      window.__BetterXD?.getNav?.() ||
+      document.querySelector('[data-app-frame-nav] nav, nav[aria-label="Primary"], header[role="banner"] nav, nav[role="navigation"]');
+    const scope = nav || document;
+    const buttons = Array.from(scope.querySelectorAll('button[aria-label], button[aria-haspopup="menu"]')).filter(isVisible);
+    let found = buttons.find((b) =>
+      /^(account menu|アカウントメニュー|アカウント切替|アカウント)$/i.test((b.getAttribute('aria-label') || '').trim())
+    );
+    if (found) return found;
+    found = buttons.find((b) => {
+      const label = (b.getAttribute('aria-label') || '').trim();
+      if (/^(more|もっと見る|その他)$/i.test(label)) return false;
+      return Boolean(b.querySelector('[data-post-avatar], img'));
+    });
+    if (found) return found;
+    return (
+      buttons.find((b) => /@[A-Za-z0-9_]+/.test(b.innerText || '') && b.querySelector('img')) || null
+    );
+  }
+
+  function getAccountMenuCells() {
+    const selectors = [
+      '[role="menu"] [role="menuitemradio"]',
+      '[data-slot="xds-menu-content"] [data-slot="xds-menu-radio-item"]',
+      '[data-slot="xds-menu-radio-item"]',
+      '[data-testid="UserCell"]',
+    ];
+    const cells = Array.from(document.querySelectorAll(selectors.join(', '))).filter(isVisible);
+    // Legacy #layers fallback is covered by the testid selector above, but keep
+    // the explicit query for older DOM where the menu lived in #layers.
+    const legacy = Array.from(document.querySelectorAll('#layers [data-testid="UserCell"]')).filter(isVisible);
+    for (const c of legacy) {
+      if (!cells.includes(c)) cells.push(c);
+    }
+    return cells;
+  }
+
   async function triggerSafeNativeSwitch(targetHandle, textareaEl) {
     closePopover();
     const currentUser = (st.getUsername() || '').toLowerCase();
@@ -262,7 +382,7 @@
       switching = false;
     }
 
-    const switcherBtn = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+    const switcherBtn = findAccountSwitcherButton();
     if (!switcherBtn) {
       abortSwitch();
       return;
@@ -272,8 +392,7 @@
     let attempts = 0;
     const tryClickTarget = () => {
       attempts++;
-      const layers = document.getElementById('layers');
-      const cells = layers ? Array.from(layers.querySelectorAll('[data-testid="UserCell"]')) : [];
+      const cells = getAccountMenuCells();
       const targetCell = cells.find((c) => {
         const m = (c.innerText || '').match(/@([A-Za-z0-9_]+)/);
         return m && m[1].toLowerCase() === targetHandle.toLowerCase();
@@ -283,7 +402,7 @@
         targetCell.click();
         return;
       }
-      if (attempts < 15) setTimeout(tryClickTarget, 80);
+      if (attempts < 35) setTimeout(tryClickTarget, 100);
       else abortSwitch();
     };
     setTimeout(tryClickTarget, 80);
@@ -371,38 +490,103 @@
     setTimeout(() => document.addEventListener('mousedown', onOutsideClick, true), 0);
   }
 
+  function normalizeAvatarSrc(src) {
+    if (!src) return '';
+    try {
+      return new URL(src, location.href).pathname;
+    } catch {
+      return String(src).split('?')[0];
+    }
+  }
+
+  function getCurrentAvatarKey() {
+    const btn = findAccountSwitcherButton();
+    const img = btn?.querySelector('img');
+    return normalizeAvatarSrc(img?.currentSrc || img?.src || '');
+  }
+
+  function findComposerAvatar(textareaEl, currentUser) {
+    // Legacy DOM: [data-testid="UserAvatar-Container-<handle>"].
+    let container = textareaEl.parentElement;
+    for (let depth = 0; depth < 40 && container; depth++) {
+      if (container === document.body || container.getAttribute('data-testid') === 'primaryColumn') break;
+      for (const cand of container.querySelectorAll('[data-testid^="UserAvatar-Container-"]')) {
+        if (cand.closest('article[data-testid="tweet"], article, [role="article"]')) continue;
+        if ((cand.getAttribute('data-testid') || '').toLowerCase() === `useravatar-container-${currentUser}`) {
+          return { avatar: cand, clickTarget: cand.closest('a') || cand };
+        }
+      }
+      container = container.parentElement;
+    }
+
+    // 2026 X: composer avatar lives in the avatar column of
+    // [data-compose-post-id]; modal composers wrap it in [data-composer].
+    const postRoot = textareaEl.closest('[data-compose-post-id]');
+    const scope =
+      postRoot ||
+      textareaEl.closest('[data-composer], [role="dialog"], [aria-modal="true"]') ||
+      textareaEl.parentElement;
+    if (!scope) return null;
+    const ignored = 'article, [role="article"], [data-testid="attachments"], [data-media-tile], [data-tile-slot], [role="menu"], [data-slot^="xds-menu"]';
+    const currentKey = getCurrentAvatarKey();
+    const avatars = Array.from(scope.querySelectorAll('[data-post-avatar]')).filter((el) => !el.closest(ignored));
+    const images = Array.from(scope.querySelectorAll('img')).filter((img) => !img.closest(ignored));
+    let avatar = null;
+    if (currentKey) {
+      avatar = images.find((img) => normalizeAvatarSrc(img.currentSrc || img.src) === currentKey) || null;
+    }
+    if (!avatar && avatars.length > 0) {
+      avatar = avatars[0].querySelector('img') || avatars[0];
+    }
+    if (!avatar && postRoot) {
+      const avatarColumn = postRoot.firstElementChild;
+      const cand = avatarColumn?.querySelector?.('img');
+      if (cand && !cand.closest(ignored)) avatar = cand;
+    }
+    if (!avatar && images.length > 0 && !postRoot) avatar = images[0];
+    if (!avatar) return null;
+    const clickTarget = avatar.closest('button, a, [data-post-avatar]') || avatar;
+    return { avatar, clickTarget };
+  }
+
+  function getComposerTextareasForAvatars() {
+    const found = new Set();
+    for (const ta of document.querySelectorAll('[data-testid="tweetTextarea_0"]')) found.add(ta);
+    const selectors = [
+      '[data-composer] textarea[aria-autocomplete="list"]',
+      '[data-compose-post-id] textarea[aria-autocomplete="list"]',
+      '[data-composer] textarea[placeholder]',
+      '[data-compose-post-id] textarea[placeholder]',
+      '[role="dialog"] textarea[aria-autocomplete="list"]',
+    ];
+    for (const selector of selectors) {
+      for (const ta of document.querySelectorAll(selector)) {
+        if (ta.closest('[data-grok-composer]')) continue;
+        if (!isVisible(ta)) continue;
+        found.add(ta);
+      }
+    }
+    return Array.from(found);
+  }
+
   function enhanceComposerAvatars() {
     tryRestoreComposerDraft();
     if (!st.state.settings.composerAccountSwitcher) return;
     const currentUser = (st.getUsername() || '').toLowerCase();
     if (!currentUser) return;
 
-    const textareas = document.querySelectorAll('[data-testid="tweetTextarea_0"]');
-    for (const ta of textareas) {
-      let container = ta.parentElement;
-      let avatar = null;
-      for (let depth = 0; depth < 40 && container; depth++) {
-        if (container === document.body || container.getAttribute('data-testid') === 'primaryColumn') {
-          break;
-        }
-        for (const cand of container.querySelectorAll('[data-testid^="UserAvatar-Container-"]')) {
-          if (cand.closest('article[data-testid="tweet"]')) continue;
-          if ((cand.getAttribute('data-testid') || '').toLowerCase() === `useravatar-container-${currentUser}`) {
-            avatar = cand;
-            break;
-          }
-        }
-        if (avatar) break;
-        container = container.parentElement;
-      }
-      if (!avatar || avatar.dataset.bxSwitcherBound === '1') continue;
+    for (const ta of getComposerTextareasForAvatars()) {
+      const found = findComposerAvatar(ta, currentUser);
+      if (!found) continue;
+      const { avatar, clickTarget } = found;
+      if (clickTarget.dataset.bxSwitcherBound === '1') continue;
 
-      avatar.dataset.bxSwitcherBound = '1';
-      avatar.classList.add('bx-composer-avatar-switchable');
-      avatar.title = cfg.t('switchAccountTooltip');
+      clickTarget.dataset.bxSwitcherBound = '1';
+      clickTarget.classList.add('bx-composer-avatar-switchable');
+      clickTarget.title = cfg.t('switchAccountTooltip');
+      if (avatar !== clickTarget) avatar.title = cfg.t('switchAccountTooltip');
 
       const ref = { avatar, textarea: ta };
-      const clickTarget = avatar.closest('a') || avatar;
       clickTarget.addEventListener(
         'click',
         (event) => {

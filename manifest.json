@@ -53,6 +53,7 @@
       ],
       "js": [
         "src/config.js",
+        "src/dom.js",
         "src/state.js",
         "src/features/bird-logo.js",
         "src/features/sidebar.js",

@@ -24,18 +24,23 @@
   }
 
   function isSettingsPage() {
-    return location.pathname === '/settings' || location.pathname.startsWith('/settings/');
+    return (
+      location.pathname === '/settings' ||
+      location.pathname.startsWith('/settings/') ||
+      location.pathname === '/i/verified/settings' ||
+      location.pathname.startsWith('/i/verified/settings/')
+    );
   }
 
   function getPageKind() {
     if (isSettingsPage()) return 'settings';
     if (/^\/compose\/articles(\/|$)/.test(location.pathname)) return 'articles';
     if (/^\/(i\/chat|messages)(\/|$)/.test(location.pathname)) return 'multi';
-    const main = document.querySelector('main[role="main"]');
+    const main = window.__BetterXD?.getPrimaryColumn() || document.querySelector('main[role="main"]');
     if (
       main &&
-      !main.querySelector('[data-testid="primaryColumn"]') &&
-      main.querySelectorAll('section').length >= 2
+      main.querySelectorAll(':scope > section, :scope > div > section').length >= 2 &&
+      !main.querySelector('[role="tablist"]')
     ) {
       return 'multi';
     }
@@ -49,6 +54,8 @@
   }
 
   function getUsername() {
+    const viaDom = window.__BetterXD?.getUsername?.();
+    if (viaDom) return viaDom;
     const profileLink = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
     const href = profileLink?.getAttribute('href') || '';
     const match = href.match(/^\/([^/?#]+)/);
