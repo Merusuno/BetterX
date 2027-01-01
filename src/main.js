@@ -19,6 +19,7 @@
     features.sidebar.applyMoreMenuLayout();
     features.rightSidebar.tagRightSidebarCards();
     features.profileCleanup.cleanProfileElements();
+    features.profileStats?.applyProfileStats?.();
     features.notificationsFilter.applyNotificationsFilter();
     features.notifBubble.checkBadge();
     features.newAccountDim.applyNewAccountDimming();

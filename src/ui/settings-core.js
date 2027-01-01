@@ -551,6 +551,7 @@
             ...st.state.settings,
             profile: def.profile,
             composerAccountSwitcher: def.composerAccountSwitcher,
+            showProfileStats: def.showProfileStats,
           });
           st.showToast(cfg.t('profileResetToast'));
         },
@@ -578,6 +579,19 @@
       );
     }
     frag.appendChild(profSec);
+
+    const statsSec = document.createElement('div');
+    statsSec.className = 'bx-section';
+    statsSec.appendChild(
+      buildSectionHeader(cfg.t('profileStatsSectionTitle'), cfg.t('profileStatsSectionDesc'))
+    );
+    const [statsLabel, statsDesc] = cfg.t('showProfileStats');
+    statsSec.appendChild(
+      buildToggleRow(statsLabel, statsDesc, s.showProfileStats, 'data-bx-profile-stats', '1', (checked) => {
+        st.saveSettings({ ...st.state.settings, showProfileStats: checked });
+      })
+    );
+    frag.appendChild(statsSec);
 
     const compSec = document.createElement('div');
     compSec.className = 'bx-section';
