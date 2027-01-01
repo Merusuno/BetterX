@@ -5,10 +5,15 @@
 
   const xhrUrls = new WeakMap();
 
-  function extractUserMeta(obj, out, depth) {
-    if (!obj || typeof obj !== 'object' || depth > 18) return;
+  let collectUserMeta = true;
+  window.addEventListener('bx:collect-user-meta', (event) => {
+    collectUserMeta = event.detail;
+  });
+
+  function extractUserMeta(obj, out) {
+    if (!obj || typeof obj !== 'object') return;
     if (Array.isArray(obj)) {
-      for (let i = 0; i < obj.length; i++) extractUserMeta(obj[i], out, depth + 1);
+      for (let i = 0; i < obj.length; i++) extractUserMeta(obj[i], out);
       return;
     }
     const profile = [obj.core, obj.legacy, obj].find(
@@ -37,7 +42,7 @@
     const keys = Object.keys(obj);
     for (let i = 0; i < keys.length; i++) {
       const v = obj[keys[i]];
-      if (v && typeof v === 'object' && v !== profile) extractUserMeta(v, out, depth + 1);
+      if (v && typeof v === 'object' && v !== profile) extractUserMeta(v, out);
     }
   }
 
@@ -216,8 +221,8 @@
     }
   });
 
-  function parseCount(text) {
-    const m = text.match(/(\d[\d,]*(?:\.\d+)?)\s*([KM万])?/i);
+  function parseOthersCount(text) {
+    const m = text.match(/(\d[\d,]*(?:\.\d+)?)\s*([KM万])?\s*(?:others?|人)/i);
     if (!m) return 0;
     const unit = { K: 1e3, M: 1e6, '万': 1e4 }[(m[2] || '').toUpperCase()] || 1;
     return Math.round(Number(m[1].replace(/,/g, '')) * unit);
@@ -232,7 +237,7 @@
     for (const e of [...names].sort((a, b) => b.fromIndex - a.fromIndex)) {
       text = `${text.slice(0, e.fromIndex)} ${text.slice(e.toIndex)}`;
     }
-    const number = parseCount(text);
+    const number = parseOthersCount(text);
     const users = notification.template?.aggregateUserActionsV1?.fromUsers?.length || 0;
     return Math.max(1, users, names.length + number);
   }
@@ -384,7 +389,7 @@
       return;
     }
     if (isSniffableUrl(url) && (url.includes('/graphql/') || url.includes('/i/api/2/'))) {
-      const wantsUserMeta = text.includes('created_at');
+      const wantsUserMeta = collectUserMeta && text.includes('created_at');
       const hasVideo = text.includes('"video_info"');
       if (!wantsUserMeta && !hasVideo) return;
       try {
@@ -396,7 +401,7 @@
         }
         if (!wantsUserMeta) return;
         const out = {};
-        extractUserMeta(json, out, 0);
+        extractUserMeta(json, out);
         if (Object.keys(out).length > 0) {
           window.dispatchEvent(new CustomEvent('bx:user-meta', { detail: out }));
         }

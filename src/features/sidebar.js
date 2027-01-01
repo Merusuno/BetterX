@@ -393,7 +393,7 @@
         discChanged = true;
       }
     }
-    if (discChanged) st.persistDiscovery();
+    if (discChanged) st.persistLocal(cfg.DISCOVERY_KEY, st.state.discoveryByAccount);
 
     if (!templateRow) {
       templateLink = nav.querySelector('a[role="link"], a[href]');
@@ -570,7 +570,7 @@
         }
       }
       if (discChanged) {
-        st.persistDiscovery();
+        st.persistLocal(cfg.DISCOVERY_KEY, st.state.discoveryByAccount);
         applyNavLayout();
       }
 

@@ -99,15 +99,10 @@
 
   function saveDraftPayload(payload) {
     try {
-      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-        chrome.storage.local.set({ [cfg.DRAFT_RESTORE_KEY]: payload });
-      }
+      st.persistLocal(cfg.DRAFT_RESTORE_KEY, payload);
     } catch {}
     try {
-      sessionStorage.setItem(
-        cfg.DRAFT_RESTORE_KEY,
-        JSON.stringify(payload)
-      );
+      sessionStorage.setItem(cfg.DRAFT_RESTORE_KEY, JSON.stringify(payload));
     } catch {}
   }
 
@@ -116,33 +111,19 @@
       sessionStorage.removeItem(cfg.DRAFT_RESTORE_KEY);
     } catch {}
     try {
-      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-        chrome.storage.local.remove(cfg.DRAFT_RESTORE_KEY);
-      }
+      chrome.storage?.local.remove(cfg.DRAFT_RESTORE_KEY);
     } catch {}
   }
 
-  function loadDraftPayload(callback) {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.get(cfg.DRAFT_RESTORE_KEY, (res) => {
-        if (!chrome.runtime?.lastError && res?.[cfg.DRAFT_RESTORE_KEY]) {
-          callback(res[cfg.DRAFT_RESTORE_KEY]);
-          return;
-        }
-        try {
-          const raw = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY);
-          callback(raw ? JSON.parse(raw) : null);
-        } catch {
-          callback(null);
-        }
-      });
-      return;
-    }
+  async function loadDraftPayload() {
     try {
-      const raw = sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY);
-      callback(raw ? JSON.parse(raw) : null);
+      const stored = await chrome.storage.local.get(cfg.DRAFT_RESTORE_KEY);
+      if (stored[cfg.DRAFT_RESTORE_KEY]) return stored[cfg.DRAFT_RESTORE_KEY];
+    } catch {}
+    try {
+      return JSON.parse(sessionStorage.getItem(cfg.DRAFT_RESTORE_KEY));
     } catch {
-      callback(null);
+      return null;
     }
   }
 
@@ -216,26 +197,28 @@
     return ta;
   }
 
-  async function restoreText(text, initialTextarea) {
+  async function restoreText(text, initialTextarea, isPrefilled) {
     const compact = (value) => (value || '').replace(/\s+/g, '');
     const readValue = (ta) => (ta ? `${ta.value ?? ''}\n${ta.innerText ?? ''}` : '');
     const readText = () => compact(readValue(findComposerTextarea()));
+    const isRestored = () => readText().includes(compact(text));
+    if (isPrefilled && (await st.waitFor(isRestored, 3000))) return true;
     for (let attempt = 0; attempt < 3; attempt++) {
       const ta = findComposerTextarea() || initialTextarea;
       if (!ta) return false;
-      if (attempt === 0 || !readText()) {
+      if ((attempt === 0 && !isPrefilled) || !readText()) {
         ta.focus();
         const dt = new DataTransfer();
         dt.setData('text/plain', text);
         ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
       }
-      if (await st.waitFor(() => readText().includes(compact(text)), 900)) return true;
+      if (await st.waitFor(isRestored, 900)) return true;
       if (ta.tagName === 'TEXTAREA') {
         try {
           const proto = ta instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
           Object.getOwnPropertyDescriptor(proto, 'value').set.call(ta, text);
           ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-          if (await st.waitFor(() => readText().includes(compact(text)), 500)) return true;
+          if (await st.waitFor(isRestored, 500)) return true;
         } catch {}
       }
     }
@@ -248,7 +231,7 @@
       return current ? findComposerRoot(current) : document.body;
     };
 
-    const textRestored = !payload.text || Boolean(payload.quoteUrl) || (await restoreText(payload.text, ta));
+    const textRestored = !payload.text || (await restoreText(payload.text, ta, Boolean(payload.quoteUrl)));
     if (textRestored) clearDraftPayload();
     await st.sleep(300);
 
@@ -275,11 +258,14 @@
   }
 
   let checkingRestore = false;
-  function tryRestoreComposerDraft() {
-    if (draftRestored || checkingRestore) return;
-    checkingRestore = true;
+  let pendingDraft = null;
+  let fallbackTimer = null;
 
-    loadDraftPayload((payload) => {
+  async function tryRestoreComposerDraft() {
+    if (draftRestored || checkingRestore) return;
+    if (!pendingDraft) {
+      checkingRestore = true;
+      const payload = await loadDraftPayload();
       checkingRestore = false;
       if (!payload || Date.now() - (payload.ts || 0) > 60000) {
         draftRestored = true;
@@ -289,36 +275,59 @@
         }
         return;
       }
+      pendingDraft = payload;
+    }
+    if (!fallbackTimer && st.getUsername()) fallbackTimer = setTimeout(restoreInPlainComposer, 10000);
+    restorePendingDraft(pendingDraft);
+  }
 
-      if (payload.quoteUrl) {
-        const intentPath = `/intent/post?url=${encodeURIComponent(payload.quoteUrl)}${
-          payload.text ? `&text=${encodeURIComponent(payload.text)}` : ''
-        }`;
-        if (!location.pathname.startsWith('/intent/post') && !location.pathname.startsWith('/compose/post')) {
-          if (!navigatedToReturnPath) {
-            navigatedToReturnPath = true;
-            st.spaNavigate(intentPath);
-          }
-          return;
+  function restorePendingDraft(payload) {
+    if (payload.quoteUrl) {
+      const intentPath = `/intent/post?url=${encodeURIComponent(payload.quoteUrl)}${
+        payload.text ? `&text=${encodeURIComponent(payload.text)}` : ''
+      }`;
+      if (!location.pathname.startsWith('/intent/post') && !location.pathname.startsWith('/compose/post')) {
+        if (!navigatedToReturnPath) {
+          navigatedToReturnPath = true;
+          st.spaNavigate(intentPath);
         }
-      } else if (payload.isReply) {
-        const wantPath = payload.returnPath || '/home';
-        const currentPath = location.pathname + location.search;
-        if (wantPath !== '/home' && !currentPath.startsWith(wantPath)) {
-          if (!navigatedToReturnPath) {
-            navigatedToReturnPath = true;
-            st.spaNavigate(wantPath);
-          }
-          return;
-        }
+        return;
       }
+    } else if (payload.isReply) {
+      const wantPath = payload.returnPath || '/home';
+      const currentPath = location.pathname + location.search;
+      if (wantPath !== '/home' && !currentPath.startsWith(wantPath)) {
+        if (!navigatedToReturnPath) {
+          navigatedToReturnPath = true;
+          st.spaNavigate(wantPath);
+        }
+        return;
+      }
+    }
 
-      const ta = findRestoreTextarea(payload);
-      if (!ta) return;
+    const ta = findRestoreTextarea(payload);
+    if (!ta) return;
 
-      draftRestored = true;
-      applyDraft(payload, ta);
-    });
+    draftRestored = true;
+    applyDraft(payload, ta);
+  }
+
+  // The new account may not be able to open the original post, so its reply box never appears.
+  function restoreInPlainComposer() {
+    if (draftRestored) return;
+    const lost = [];
+    if (pendingDraft.quoteUrl) lost.push('quote');
+    else if (/\/status\/\d+/.test(pendingDraft.returnPath || '')) lost.push('replyTarget');
+    pendingDraft = {
+      ...pendingDraft,
+      quoteUrl: null,
+      isReply: false,
+      returnPath: '/compose/post',
+      mediaFailed: [...(pendingDraft.mediaFailed || []), ...lost],
+    };
+    dialogWaitStart = 0;
+    st.spaNavigate('/compose/post');
+    tryRestoreComposerDraft();
   }
 
   function abortSwitch() {
@@ -371,6 +380,10 @@
     closePopover();
     const currentUser = (st.getUsername() || '').toLowerCase();
     if (switching || currentUser === targetHandle.toLowerCase()) return;
+    if (findComposerRoot(textareaEl).querySelector('[data-testid="tweetTextarea_1"]')) {
+      st.showToast(cfg.t('threadSwitchToast'), 5000);
+      return;
+    }
 
     switching = true;
     try {
@@ -603,7 +616,7 @@
   window.addEventListener('bx:accounts', (event) => {
     if (Array.isArray(event.detail) && event.detail.length > 0) {
       st.state.cachedAccounts = event.detail;
-      st.persistAccountsCache();
+      st.persistLocal(cfg.ACCOUNTS_CACHE_KEY, st.state.cachedAccounts);
     }
   });
 

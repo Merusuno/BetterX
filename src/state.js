@@ -140,8 +140,7 @@
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     saveTimer = null;
-    if (typeof chrome === 'undefined' || !chrome.storage?.sync) return;
-    chrome.storage.sync
+    chrome.storage?.sync
       .set({ [cfg.STORAGE_KEY]: state.settings })
       .catch(() => showToast(cfg.t('saveFailedToast'), 5000));
   }
@@ -162,22 +161,9 @@
     return state.discoveryByAccount[user];
   }
 
-  function persistDiscovery() {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.set({ [cfg.DISCOVERY_KEY]: state.discoveryByAccount });
-    }
-  }
-
-  function persistAccountsCache() {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.set({ [cfg.ACCOUNTS_CACHE_KEY]: state.cachedAccounts });
-    }
-  }
-
-  function persistHomeTabsCache() {
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.set({ [cfg.TABS_CACHE_KEY]: state.cachedHomeTabs });
-    }
+  // chrome.storage disappears in tabs left open while the extension is reloaded.
+  function persistLocal(key, value) {
+    chrome.storage?.local.set({ [key]: value });
   }
 
   let toastTimer = null;
@@ -197,9 +183,8 @@
 
   function loadStorage() {
     applyRootAttributes();
-    if (typeof chrome === 'undefined' || !chrome.storage) return;
 
-    chrome.storage.sync?.get(cfg.STORAGE_KEY, (result) => {
+    chrome.storage.sync.get(cfg.STORAGE_KEY, (result) => {
       if (chrome.runtime?.lastError) return;
       if (result?.[cfg.STORAGE_KEY] && typeof result[cfg.STORAGE_KEY] === 'object') {
         state.settings = cfg.normalizeSettings(result[cfg.STORAGE_KEY]);
@@ -208,7 +193,7 @@
       }
     });
 
-    chrome.storage.local?.get(
+    chrome.storage.local.get(
       [cfg.DISCOVERY_KEY, cfg.ACCOUNTS_CACHE_KEY, cfg.TABS_CACHE_KEY],
       (result) => {
         if (chrome.runtime?.lastError) return;
@@ -235,7 +220,7 @@
       }
     );
 
-    chrome.storage.onChanged?.addListener((changes, areaName) => {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === 'sync' && changes[cfg.STORAGE_KEY]?.newValue) {
         const next = cfg.normalizeSettings(changes[cfg.STORAGE_KEY].newValue);
         if (saveTimer || JSON.stringify(next) === JSON.stringify(state.settings)) return;
@@ -260,9 +245,7 @@
     onStateChange,
     saveSettings,
     getAccountDiscovery,
-    persistDiscovery,
-    persistAccountsCache,
-    persistHomeTabsCache,
+    persistLocal,
     showToast,
     loadStorage,
   };

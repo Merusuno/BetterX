@@ -210,6 +210,11 @@
     if (st.state.settings.newAccountDimDays > 0) applyNewAccountDimming();
   });
 
+  st.onStateChange(() => {
+    const enabled = st.state.settings.newAccountDimDays > 0;
+    window.dispatchEvent(new CustomEvent('bx:collect-user-meta', { detail: enabled }));
+  });
+
   window.__BetterXFeatures = window.__BetterXFeatures || {};
   window.__BetterXFeatures.newAccountDim = { applyNewAccountDimming };
 })();

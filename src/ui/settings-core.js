@@ -4,22 +4,21 @@
 
   const PRESET_DAYS = [0, 7, 30, 90, 180, 365];
 
+  const VIEW_TITLE_KEYS = {
+    sidebar: 'pivotSidebarTitle',
+    right: 'pivotRightTitle',
+    notifications: 'pivotNotifTitle',
+    profile: 'pivotProfileTitle',
+  };
+
   function parseViewFromHash() {
     if (location.hash === '#betterx') return 'home';
-    if (location.hash === '#betterx/sidebar') return 'sidebar';
-    if (location.hash === '#betterx/right') return 'right';
-    if (location.hash === '#betterx/notifications') return 'notifications';
-    if (location.hash === '#betterx/profile') return 'profile';
-    return null;
+    const view = location.hash.match(/^#betterx\/(\w+)$/)?.[1];
+    return Object.hasOwn(VIEW_TITLE_KEYS, view) ? view : null;
   }
 
   function hashForView(view) {
-    if (view === 'home') return '#betterx';
-    if (view === 'sidebar') return '#betterx/sidebar';
-    if (view === 'right') return '#betterx/right';
-    if (view === 'notifications') return '#betterx/notifications';
-    if (view === 'profile') return '#betterx/profile';
-    return '';
+    return view === 'home' ? '#betterx' : `#betterx/${view}`;
   }
 
   function buildSectionHeader(titleText, descText) {
@@ -72,7 +71,7 @@
     return header;
   }
 
-  function buildToggleRow(labelText, descText, checked, dataAttrName, dataAttrVal, onChange) {
+  function buildToggleRow(labelText, descText, checked, onChange) {
     const row = document.createElement('label');
     row.className = 'bx-setting-row';
 
@@ -96,7 +95,6 @@
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = Boolean(checked);
-    if (dataAttrName) input.setAttribute(dataAttrName, dataAttrVal);
     input.addEventListener('change', () => onChange(input.checked));
 
     const box = document.createElement('span');
@@ -139,7 +137,6 @@
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'bx-pivot-row';
-      row.setAttribute('data-bx-pivot', p.id);
 
       const iconWrap = document.createElement('div');
       iconWrap.className = 'bx-pivot-icon';
@@ -205,8 +202,6 @@
         cfg.t('useBirdLogoLabel'),
         cfg.t('useBirdLogoDesc'),
         s.useBirdLogo,
-        'data-bx-bird-logo',
-        '1',
         (checked) => st.saveSettings({ ...st.state.settings, useBirdLogo: checked })
       )
     );
@@ -264,7 +259,6 @@
 
     const select = document.createElement('select');
     select.className = 'bx-select';
-    select.setAttribute('data-bx-new-acc-select', '1');
 
     const currentDays = s.newAccountDimDays || 0;
     const isCustom = !PRESET_DAYS.includes(currentDays);
@@ -325,7 +319,6 @@
       actionRow.className = 'bx-select-row';
       const actionSelect = document.createElement('select');
       actionSelect.className = 'bx-select';
-      actionSelect.setAttribute('data-bx-new-acc-action', '1');
       for (const act of [
         { val: 'dim', label: cfg.t('newAccActionDim') },
         { val: 'hide', label: cfg.t('newAccActionHide') },
@@ -344,14 +337,14 @@
 
       const [efLabel, efDesc] = cfg.t('newAccExcludeFollowing');
       newAccSec.appendChild(
-        buildToggleRow(efLabel, efDesc, s.newAccountExcludeFollowing, 'data-bx-ef', '1', (checked) => {
+        buildToggleRow(efLabel, efDesc, s.newAccountExcludeFollowing, (checked) => {
           st.saveSettings({ ...st.state.settings, newAccountExcludeFollowing: checked });
         })
       );
 
       const [erLabel, erDesc] = cfg.t('newAccExcludeFollowers');
       newAccSec.appendChild(
-        buildToggleRow(erLabel, erDesc, s.newAccountExcludeFollowers, 'data-bx-er', '1', (checked) => {
+        buildToggleRow(erLabel, erDesc, s.newAccountExcludeFollowers, (checked) => {
           st.saveSettings({ ...st.state.settings, newAccountExcludeFollowers: checked });
         })
       );
@@ -380,7 +373,7 @@
     videoSec.className = 'bx-section';
     const [videoLabel, videoDesc] = cfg.t('showVideoDownload');
     videoSec.appendChild(
-      buildToggleRow(videoLabel, videoDesc, s.showVideoDownload, 'data-bx-video-download', '1', (checked) => {
+      buildToggleRow(videoLabel, videoDesc, s.showVideoDownload, (checked) => {
         st.saveSettings({ ...st.state.settings, showVideoDownload: checked });
       })
     );
@@ -393,7 +386,7 @@
     for (const item of cfg.RIGHT_ITEMS.filter((i) => i.section === 'right')) {
       const [label, desc] = cfg.t(item.key);
       rightSec.appendChild(
-        buildToggleRow(label, desc, s.right[item.key], 'data-bx-right-key', item.key, (checked) => {
+        buildToggleRow(label, desc, s.right[item.key], (checked) => {
           st.saveSettings({
             ...st.state.settings,
             right: { ...st.state.settings.right, [item.key]: checked },
@@ -485,7 +478,7 @@
     for (const item of cfg.RIGHT_ITEMS.filter((i) => i.section === 'floating')) {
       const [label, desc] = cfg.t(item.key);
       floatSec.appendChild(
-        buildToggleRow(label, desc, s.right[item.key], 'data-bx-right-key', item.key, (checked) => {
+        buildToggleRow(label, desc, s.right[item.key], (checked) => {
           st.saveSettings({
             ...st.state.settings,
             right: { ...st.state.settings.right, [item.key]: checked },
@@ -524,7 +517,7 @@
     for (const item of cfg.NOTIFICATION_ITEMS) {
       const [label, desc] = cfg.t(item.key);
       sec.appendChild(
-        buildToggleRow(label, desc, s.notifications[item.key], 'data-bx-notif-key', item.key, (checked) => {
+        buildToggleRow(label, desc, s.notifications[item.key], (checked) => {
           st.saveSettings({
             ...st.state.settings,
             notifications: { ...st.state.settings.notifications, [item.key]: checked },
@@ -569,7 +562,7 @@
     for (const item of cfg.PROFILE_ITEMS) {
       const [label, desc] = cfg.t(item.key);
       profSec.appendChild(
-        buildToggleRow(label, desc, s.profile[item.key], 'data-bx-profile-key', item.key, (checked) => {
+        buildToggleRow(label, desc, s.profile[item.key], (checked) => {
           st.saveSettings({
             ...st.state.settings,
             profile: { ...st.state.settings.profile, [item.key]: checked },
@@ -588,8 +581,6 @@
         cfg.t('composerSwitchLabel'),
         cfg.t('composerSwitchDesc'),
         s.composerAccountSwitcher,
-        'data-bx-account-key',
-        'composerAccountSwitcher',
         (checked) => st.saveSettings({ ...st.state.settings, composerAccountSwitcher: checked })
       )
     );
@@ -610,11 +601,7 @@
   let savedNativeTitle = null;
 
   function getTitleForView(view) {
-    if (view === 'sidebar') return `${cfg.t('pivotSidebarTitle')} / X`;
-    if (view === 'right') return `${cfg.t('pivotRightTitle')} / X`;
-    if (view === 'notifications') return `${cfg.t('pivotNotifTitle')} / X`;
-    if (view === 'profile') return `${cfg.t('pivotProfileTitle')} / X`;
-    return 'BetterX / X';
+    return `${view === 'home' ? 'BetterX' : cfg.t(VIEW_TITLE_KEYS[view])} / X`;
   }
 
   function openView(view, updateHash = true) {
@@ -696,7 +683,12 @@
   }
 
   function rerenderIfOpen() {
-    if (st.state.activeView) renderPanelState(true);
+    if (!st.state.activeView) return;
+    const getControls = () =>
+      Array.from(document.querySelectorAll('#betterx-settings-panel :is(button, input, select)'));
+    const focused = getControls().indexOf(document.activeElement);
+    renderPanelState(true);
+    if (focused !== -1) getControls()[focused]?.focus({ preventScroll: true });
   }
 
   function isOurNode(el) {
@@ -972,6 +964,12 @@
       tabEl.removeAttribute('data-testid');
       tabEl.removeAttribute('aria-current');
       tabEl.setAttribute('aria-selected', st.state.activeView ? 'true' : 'false');
+      tabEl.tabIndex = 0;
+      tabEl.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        tabEl.click();
+      });
       tabEl.style.cursor = 'pointer';
       for (const el of tabEl.querySelectorAll('[id]')) el.removeAttribute('id');
       replaceTabLabel(tabEl, 'BetterX');

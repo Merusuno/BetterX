@@ -38,8 +38,6 @@
     const row = document.createElement('div');
     row.className = `bx-editor-item${isHidden ? ' is-hidden' : ''}`;
     row.setAttribute('draggable', 'true');
-    row.setAttribute('data-bx-item-id', itemId);
-    row.setAttribute('data-bx-zone', zone);
 
     const grip = document.createElement('span');
     grip.className = 'bx-editor-grip';
@@ -82,7 +80,6 @@
     } else {
       eyeBtn.className = `bx-eye-btn${isHidden ? ' is-off' : ''}`;
       eyeBtn.setAttribute('aria-label', displayLabel);
-      eyeBtn.setAttribute('data-bx-eye', itemId);
       eyeBtn.appendChild(cfg.createUiIcon(isHidden ? 'eye_off' : 'eye_open'));
       eyeBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -169,7 +166,6 @@
 
     const dropzone = document.createElement('div');
     dropzone.className = 'bx-dropzone';
-    dropzone.setAttribute('data-bx-dropzone', zone);
 
     if (itemIds.length === 0) {
       const hint = document.createElement('div');

@@ -192,7 +192,9 @@
     const m = location.hash.match(/bx-tab=(\d+)/);
     if (m) desiredTabIndex = parseInt(m[1], 10);
 
+    let scheduled = false;
     const tickEmbedded = () => {
+      scheduled = false;
       st.syncTheme();
       markEmbeddedLayout();
       window.__BetterXFeatures.newAccountDim.applyNewAccountDimming();
@@ -225,10 +227,11 @@
 
     const start = () => {
       tickEmbedded();
-      new MutationObserver(() => requestAnimationFrame(tickEmbedded)).observe(
-        document.documentElement,
-        { childList: true, subtree: true }
-      );
+      new MutationObserver(() => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(tickEmbedded);
+      }).observe(document.documentElement, { childList: true, subtree: true });
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', start, { once: true });
@@ -250,7 +253,7 @@
 
     if (tabs.length >= 2 && JSON.stringify(tabs) !== JSON.stringify(st.state.cachedHomeTabs)) {
       st.state.cachedHomeTabs = tabs;
-      st.persistHomeTabsCache();
+      st.persistLocal(cfg.TABS_CACHE_KEY, tabs);
     }
   }
 
