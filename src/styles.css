@@ -44,6 +44,16 @@ a[data-bx-custom-nav] div[dir="ltr"] {
   font-weight: 400 !important;
 }
 
+/* X reserves the native sidebar width for its own labels. Items moved there
+   from More can be longer (e.g. Settings and privacy), so let their cloned
+   text box keep its intrinsic width instead of shrinking into an ellipsis. */
+a[data-bx-custom-nav] > div > div[dir="ltr"] {
+  flex: 0 0 auto !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
 a[data-bx-custom-nav][data-bx-nav-active="1"] span,
 a[data-bx-custom-nav][data-bx-nav-active="1"] div[dir="ltr"] {
   font-weight: 700 !important;
@@ -66,24 +76,19 @@ html[data-bx-hide-right-sidebar-all="1"] [data-testid="sidebarColumn"] {
   display: none !important;
 }
 
-html[data-bx-hide-right-premium="1"] [data-testid="sidebarColumn"] [data-bx-right-card="premium"],
-html[data-bx-hide-right-premium="1"] [data-testid="sidebarColumn"] div:has(> aside a[href^="/i/premium_sign_up"]) {
+html[data-bx-hide-right-premium="1"] [data-testid="sidebarColumn"] [data-bx-right-card="premium"] {
   display: none !important;
 }
 
-html[data-bx-hide-right-who-to-follow="1"] [data-testid="sidebarColumn"] [data-bx-right-card="who_to_follow"],
-html[data-bx-hide-right-who-to-follow="1"] [data-testid="sidebarColumn"] div:has(> aside a[href^="/i/connect_people"]) {
+html[data-bx-hide-right-who-to-follow="1"] [data-testid="sidebarColumn"] [data-bx-right-card="who_to_follow"] {
   display: none !important;
 }
 
-html[data-bx-hide-right-footer="1"] [data-testid="sidebarColumn"] [data-bx-right-card="footer"],
-html[data-bx-hide-right-footer="1"] [data-testid="sidebarColumn"] div:has(> nav a[href*="x.com/tos"]),
-html[data-bx-hide-right-footer="1"] [data-testid="sidebarColumn"] div:has(> nav a[href*="twitter.com/tos"]) {
+html[data-bx-hide-right-footer="1"] [data-testid="sidebarColumn"] [data-bx-right-card="footer"] {
   display: none !important;
 }
 
-html[data-bx-hide-right-trends="1"] [data-testid="sidebarColumn"] [data-bx-right-card="trends"],
-html[data-bx-hide-right-trends="1"] [data-testid="sidebarColumn"] div:has(> div > section [data-testid="trend"]) {
+html[data-bx-hide-right-trends="1"] [data-testid="sidebarColumn"] [data-bx-right-card="trends"] {
   display: none !important;
 }
 
@@ -1440,14 +1445,19 @@ html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-pa
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] [data-bx-main-layout] {
-  grid-template-columns: minmax(0, 1fr) !important;
-  justify-content: center !important;
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  justify-content: stretch !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin-inline: auto !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="expand"][data-bx-page="other"] [data-bx-main-layout] > main {
   width: 100% !important;
   max-width: clamp(640px, 56vw, 740px) !important;
   justify-self: center !important;
+  grid-column: 2 !important;
 }
 
 html[data-bx-hide-right-sidebar-all="1"][data-bx-right-mode="second_timeline"] [data-bx-app-grid] {
@@ -1511,14 +1521,18 @@ main:has(~ #betterx-second-timeline) {
 
 html[data-bx-dual-active="1"] [data-bx-dual-host="1"] {
   display: grid !important;
-  grid-template-columns: minmax(0, 600px) minmax(360px, 600px) !important;
+  grid-template-columns: auto minmax(0, 600px) minmax(0, 600px) !important;
   align-items: stretch !important;
   justify-content: center !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  margin-inline: auto !important;
 }
 
 html[data-bx-dual-active="1"] [data-bx-dual-host="1"] > main {
   max-width: 600px !important;
   width: 100% !important;
+  grid-column: 2 !important;
 }
 
 html[data-bx-dual-active="1"] [data-bx-dual-host="1"] > #betterx-second-timeline {
@@ -1526,6 +1540,7 @@ html[data-bx-dual-active="1"] [data-bx-dual-host="1"] > #betterx-second-timeline
   width: 100% !important;
   max-width: 600px !important;
   min-width: 0 !important;
+  grid-column: 3 !important;
 }
 
 @media (max-width: 900px) {

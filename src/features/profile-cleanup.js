@@ -78,6 +78,11 @@
     if (el && el.nodeType === 1 && currentMarks) currentMarks.set(el, value);
   }
 
+  function innermostBlocks(blocks) {
+    const unique = Array.from(new Set(blocks));
+    return unique.filter((el) => !unique.some((other) => other !== el && el.contains?.(other)));
+  }
+
   function isImagineEditText(txt) {
     if (!txt || txt.length > 80) return false;
     if (!txt.includes('imagine')) return false;
@@ -163,9 +168,15 @@
       }
     }
 
+    // Check the smallest matching container only. In the 2026 profile header
+    // the verification promo is nested inside a wrapper that also owns the
+    // banner, avatar and Edit profile button; marking that wrapper hides the
+    // whole profile header.
+    const promoBlocks = [];
     for (const el of primary.querySelectorAll('div, section, aside, [role="status"], [role="region"]')) {
       if (el.closest('article, [role="article"]')) continue;
       if (el.querySelector('article, [role="article"]')) continue;
+      if (el.querySelector('[data-testid="editProfileButton"], a[href$="/header_photo"], h1')) continue;
       if (el.childElementCount > 16) continue;
       const txt = normalizeText(el.innerText || el.textContent || '');
       if (txt.length < 10 || txt.length > 420) continue;
@@ -173,8 +184,9 @@
       if (!el.querySelector('a[href*="/i/premium"], a[href*="/i/verified"], button, [role="button"]')) continue;
       const parent = el.parentElement;
       if (parent && normalizeText(parent.innerText || parent.textContent || '') === txt) continue;
-      mark(el, 'verify');
+      promoBlocks.push(el);
     }
+    for (const el of innermostBlocks(promoBlocks)) mark(el, 'verify');
   }
 
   function markMoney(primary) {
@@ -345,5 +357,5 @@
   }
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.profileCleanup = { cleanProfileElements };
+  window.__BetterXFeatures.profileCleanup = { cleanProfileElements, innermostBlocks };
 })();

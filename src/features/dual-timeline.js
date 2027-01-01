@@ -310,7 +310,12 @@
       sidebar.setAttribute('data-bx-dual-sidebar', '1');
       sidebar.setAttribute('data-bx-right-sidebar', '1');
     }
-    if (pane) pane.setAttribute('data-bx-dual-pane', '1');
+    if (pane) {
+      pane.setAttribute('data-bx-dual-pane', '1');
+      // The pane is another timeline, not the page's right sidebar. A slow
+      // first render must not let the generic sidebar fallback tag it hidden.
+      pane.removeAttribute('data-bx-right-sidebar');
+    }
 
     const shell = detectDualShell(hostParent);
     if (root.getAttribute('data-bx-dual-shell') !== shell) root.setAttribute('data-bx-dual-shell', shell);

@@ -28,7 +28,7 @@
     if (viaDom) return viaDom;
     return (
       document.querySelector('[data-testid="sidebarColumn"]') ||
-      document.querySelector('main ~ aside') ||
+      document.querySelector('main ~ aside:not(#betterx-second-timeline):not([data-bx-dual-pane])') ||
       null
     );
   }
@@ -279,5 +279,5 @@
   }
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.rightSidebar = { tagRightSidebarCards };
+  window.__BetterXFeatures.rightSidebar = { tagRightSidebarCards, getSidebar };
 })();

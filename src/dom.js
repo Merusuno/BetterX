@@ -11,12 +11,22 @@
 
   function getRightSidebar() {
     const primary = getPrimaryColumn();
-    const sibling = primary?.parentElement?.querySelector(':scope > aside');
+    // Never mistake BetterX's own second-timeline pane for X's right sidebar.
+    // Marking or hiding it as a right sidebar makes the injected pane disappear.
+    const sibling = Array.from(primary?.parentElement?.children || []).find(
+      (el) => el !== primary && el.tagName === 'ASIDE' && !el.matches('#betterx-second-timeline, [data-bx-dual-pane]')
+    );
     if (sibling) return sibling;
     const legacy = document.querySelector('[data-testid="sidebarColumn"]');
     if (legacy) return legacy;
     const asides = Array.from(document.querySelectorAll('aside'));
-    return asides.find((el) => el.querySelector('input[type="search"], input[role="combobox"], nav a[href*="x.com/tos"]')) || null;
+    return (
+      asides.find(
+        (el) =>
+          !el.matches('#betterx-second-timeline, [data-bx-dual-pane]') &&
+          el.querySelector('input[type="search"], input[role="combobox"], nav a[href*="x.com/tos"]')
+      ) || null
+    );
   }
 
   function getNav() {
@@ -88,7 +98,14 @@
     const profileLink = getProfileLink();
     const href = profileLink?.getAttribute('href') || '';
     const match = href.match(/^\/([^/?#]+)/);
-    return match ? match[1] : null;
+    if (match) return match[1];
+    // 2026 X renders the profile shortcut as the account-switcher button, not
+    // an <a href="/handle"> link. Its avatar keeps the handle in data-testid.
+    const avatar =
+      document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"] [data-testid^="UserAvatar-Container-"]') ||
+      getNav()?.querySelector('[data-testid^="UserAvatar-Container-"]');
+    const avatarHandle = (avatar?.getAttribute('data-testid') || '').match(/^UserAvatar-Container-(.+)$/);
+    return avatarHandle ? avatarHandle[1] : null;
   }
 
   function findNavLink(path, options = {}) {
