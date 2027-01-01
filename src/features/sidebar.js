@@ -442,6 +442,7 @@
         }
         if (customLink) {
           const href = st.resolveHref(item);
+          if (customLink.getAttribute('href') !== href) customLink.setAttribute('href', href);
           if (isNavHrefActive(href)) {
             customLink.setAttribute('data-bx-nav-active', '1');
             customLink.setAttribute('aria-current', 'page');
@@ -554,7 +555,13 @@
           }
           const liveSvg = captureLiveSvg(child);
           const sharedCur = st.state.discoveryByAccount.__shared__?.icons?.[id];
-          if (liveSvg && (!disc.icons[id] || disc.icons[id].paths?.[0] !== liveSvg.paths[0] || !sharedCur)) {
+          if (
+            liveSvg &&
+            (!disc.icons[id] ||
+              disc.icons[id].paths?.[0] !== liveSvg.paths[0] ||
+              disc.icons[id].uses?.[0] !== liveSvg.uses?.[0] ||
+              !sharedCur)
+          ) {
             disc.icons[id] = liveSvg;
             saveSharedIcon(id, liveSvg);
             discChanged = true;

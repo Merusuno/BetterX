@@ -3,6 +3,8 @@
   const st = window.__BetterXState;
   let hideTimer = null;
   let lastBadge = 0;
+  let pendingVisibleRender = null;
+  let visibilityListenerBound = false;
 
   const X_ACCENTS = {
     'rgb(29, 155, 240)': '#ffffff',
@@ -50,17 +52,25 @@
 
   const isOnNotifications = () => location.pathname.startsWith('/notifications');
 
+  function onVisibilityChange() {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    visibilityListenerBound = false;
+    const render = pendingVisibleRender;
+    pendingVisibleRender = null;
+    if (render) render();
+  }
+
   function whenVisible(fn) {
     if (document.visibilityState === 'visible') {
       fn();
       return;
     }
-    const onChange = () => {
-      if (document.visibilityState !== 'visible') return;
-      document.removeEventListener('visibilitychange', onChange);
-      fn();
-    };
-    document.addEventListener('visibilitychange', onChange);
+    // Keep only the newest event while hidden and bind the listener once.
+    pendingVisibleRender = fn;
+    if (visibilityListenerBound) return;
+    visibilityListenerBound = true;
+    document.addEventListener('visibilitychange', onVisibilityChange);
   }
 
   function getAnchorRect(anchor) {
@@ -83,7 +93,10 @@
 
   function renderBubble(counts, attempt = 0) {
     const settings = st.state.settings.notifications;
-    if (!settings?.showNotifBubble || isOnNotifications()) return;
+    if (!settings?.showNotifBubble || isOnNotifications()) {
+      dismissBubble();
+      return;
+    }
 
     let other = counts.other || 0;
     if (!settings.hideNotifCommunityNotes) other += counts.note || 0;
@@ -184,6 +197,12 @@
   }
 
   function checkBadge() {
+    if (!st.state.settings.notifications?.showNotifBubble || isOnNotifications()) {
+      dismissBubble();
+      const badge = readBadge();
+      if (badge !== null) lastBadge = badge;
+      return;
+    }
     const badge = readBadge();
     if (badge === null || badge === lastBadge) return;
     const increased = badge > lastBadge;
@@ -193,9 +212,12 @@
   }
 
   window.addEventListener('bx:notif-counts', (event) => {
-    if (event.detail && typeof event.detail === 'object') {
-      whenVisible(() => renderBubble(event.detail));
+    if (!event.detail || typeof event.detail !== 'object') return;
+    if (!st.state.settings.notifications?.showNotifBubble || isOnNotifications()) {
+      dismissBubble();
+      return;
     }
+    whenVisible(() => renderBubble(event.detail));
   });
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};

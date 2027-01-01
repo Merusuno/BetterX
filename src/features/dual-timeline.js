@@ -16,7 +16,9 @@
   function getRightSidebar(primary) {
     return (
       window.__BetterXD?.getRightSidebar?.() ||
-      primary?.parentElement?.querySelector(':scope > aside') ||
+      primary?.parentElement?.querySelector(
+        ':scope > aside:not(#betterx-second-timeline):not([data-bx-dual-pane])'
+      ) ||
       document.querySelector('[data-testid="sidebarColumn"]')
     );
   }
@@ -283,7 +285,8 @@
       chip.className = `bx-deck-chip${tab.index === tabIndex ? ' is-active' : ''}`;
       chip.textContent = tab.label;
       chip.addEventListener('click', () => {
-        pane.querySelector('iframe').dataset.bxTabIndex = '';
+        const frame = pane.querySelector('iframe');
+        if (frame) frame.dataset.bxTabIndex = '';
         st.saveSettings({ ...st.state.settings, secondTimelineTabIndex: tab.index });
       });
       bar.insertBefore(chip, reloadBtn);
@@ -357,7 +360,7 @@
     if (!hostParent) return;
 
     const tabIndex = s.secondTimelineTabIndex ?? 1;
-    const targetUrl = `${location.origin}/home?lang=${cfg.getPageLang()}#bx-tab=${tabIndex}`;
+    const targetUrl = `${location.origin}/home?lang=${encodeURIComponent(cfg.getPageLang() || '')}#bx-tab=${tabIndex}`;
     const tabs = getAvailableHomeTabs();
 
     if (existing) {
@@ -381,6 +384,8 @@
     const reloadBtn = document.createElement('button');
     reloadBtn.type = 'button';
     reloadBtn.className = 'bx-deck-reload';
+    reloadBtn.title = cfg.t('reloadSecondTimeline');
+    reloadBtn.setAttribute('aria-label', cfg.t('reloadSecondTimeline'));
     reloadBtn.appendChild(cfg.createUiIcon('reload'));
     reloadBtn.addEventListener('click', () => {
       pane.remove();
@@ -393,8 +398,11 @@
     iframe.dataset.bxTabIndex = String(tabIndex);
     iframe.addEventListener('load', () => {
       iframe.classList.add('is-loaded');
-      const current = iframe.dataset.bxTabIndex;
-      if (current !== String(tabIndex)) selectFrameTab(iframe, Number(current));
+      const raw = iframe.dataset.bxTabIndex;
+      if (raw === '' || raw == null) return;
+      const current = Number(raw);
+      if (Number.isNaN(current) || current === tabIndex) return;
+      selectFrameTab(iframe, current);
     });
     iframe.src = targetUrl;
 
@@ -411,5 +419,6 @@
     scanHomeTimelineTabs,
     getAvailableHomeTabs,
     ensureSecondTimelinePane,
+    getRightSidebar,
   };
 })();

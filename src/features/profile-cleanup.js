@@ -8,7 +8,13 @@
     'logout', 'tos', 'privacy', 'download', 'jobs', 'verified', 'premium',
     'bookmarks', 'lists', 'communities', 'grok', 'history', 'calls', 'money',
     'analytics', 'business', 'ads', 'spaces', 'events', 'articles', 'intent',
-    'share', 'oauth', 'notifications', 'home', 'explore',
+    'share', 'oauth',
+  ]);
+  // Legacy profile tabs are the only subpaths of a handle we still treat as
+  // profile routes. Status pages (and deeper paths) must never match.
+  const PROFILE_TABS = new Set([
+    'with_replies', 'highlights', 'articles', 'media', 'likes', 'superfollows',
+    'affiliates', 'subs', 'lists', 'communities', 'topics',
   ]);
 
   const VERIFY_HREF_RE =
@@ -51,13 +57,18 @@
   }
 
   function isProfileRoute() {
-    const match = location.pathname.match(/^\/([^/?#]+)(?:\/|$)/);
-    if (!match) return false;
-    let first = match[1];
-    try {
-      first = decodeURIComponent(first);
-    } catch {}
-    if (RESERVED_ROOTS.has(first.toLowerCase())) return false;
+    const parts = location.pathname.split('/').filter(Boolean);
+    if (parts.length === 0 || parts.length > 2) return false;
+    const decode = (segment) => {
+      try {
+        return decodeURIComponent(segment).toLowerCase();
+      } catch {
+        return segment.toLowerCase();
+      }
+    };
+    const first = decode(parts[0]);
+    if (!first || RESERVED_ROOTS.has(first)) return false;
+    if (parts.length === 2) return PROFILE_TABS.has(decode(parts[1]));
     return true;
   }
 
@@ -92,64 +103,55 @@
   function cleanProfileEditImagine() {
     if (!location.pathname.startsWith('/settings/profile')) return;
     const layers = document.getElementById('layers');
-    const scopeList = [];
-    if (layers) scopeList.push(layers);
-    for (const dialog of document.querySelectorAll('dialog, [role="dialog"], [role="alertdialog"]')) {
-      if (!scopeList.includes(dialog)) scopeList.push(dialog);
-    }
-    scopeList.push(document);
-
     const skip = (el) => !!el.closest('nav, [data-app-frame-nav], #betterx-settings-panel');
+    // #layers, dialog elements and the document overlap. Scan the document
+    // once instead of querying the same controls once per nested scope.
+    const candidates = document.querySelectorAll(
+      'button, a, [role="button"], [role="menuitem"], [role="option"], span, div, p'
+    );
     const seen = new Set();
-    for (const scope of scopeList) {
-      for (const el of scope.querySelectorAll(
-        'button, a, [role="button"], [role="menuitem"], [role="option"]'
-      )) {
-        if (seen.has(el) || skip(el)) continue;
-        seen.add(el);
-        const aria = normalizeText(el.getAttribute('aria-label'));
-        const title = normalizeText(el.getAttribute('title'));
-        const txt = normalizeText(el.innerText || el.textContent || '');
-        if (
-          aria.includes('imagine') ||
-          title.includes('imagine') ||
-          (txt.includes('imagine') && /(edit|編集|画像|banner|photo|picture)/i.test(txt))
-        ) {
-          mark(el, 'imagine');
-        }
+    for (const el of candidates) {
+      if (!el.matches?.('button, a, [role="button"], [role="menuitem"], [role="option"]')) continue;
+      if (seen.has(el) || skip(el)) continue;
+      seen.add(el);
+      const aria = normalizeText(el.getAttribute('aria-label'));
+      const title = normalizeText(el.getAttribute('title'));
+      const txt = normalizeText(el.innerText || el.textContent || '');
+      if (
+        aria.includes('imagine') ||
+        title.includes('imagine') ||
+        (txt.includes('imagine') && /(edit|編集|画像|banner|photo|picture)/i.test(txt))
+      ) {
+        mark(el, 'imagine');
       }
     }
 
     const leafSeen = new Set();
-    for (const scope of scopeList) {
-      for (const el of scope.querySelectorAll(
-        'span, div, p, button, a, [role="button"], [role="menuitem"], [role="option"]'
-      )) {
-        if (el.childElementCount > 0 || seen.has(el) || skip(el)) continue;
-        const txt = normalizeText(el.innerText || el.textContent || '');
-        if (!isImagineEditText(txt) || leafSeen.has(el)) continue;
-        leafSeen.add(el);
-        const clickable = el.closest(
-          'button, a, [role="button"], [role="menuitem"], [role="option"], [role="tab"]'
-        );
-        if (clickable) {
-          if (!skip(clickable)) mark(clickable, 'imagine');
-          continue;
-        }
-        let target = el;
-        let parent = el.parentElement;
-        const stopAt = layers || el.closest('dialog, [role="dialog"]') || document.body;
-        for (let i = 0; i < 6 && parent && parent !== stopAt && parent !== document.body; i++) {
-          const hasProtected = !!parent.querySelector(
-            'button[aria-label*="プロフィール画像"], button[aria-label*="ヘッダー画像"], button[aria-label*="banner" i], button[aria-label*="photo" i], button[aria-label*="picture" i], input[type="file"]'
-          );
-          if (hasProtected) break;
-          target = parent;
-          if (parent.querySelector('button')) break;
-          parent = parent.parentElement;
-        }
-        mark(target, 'imagine');
+    for (const el of candidates) {
+      if (el.childElementCount > 0 || seen.has(el) || skip(el)) continue;
+      const txt = normalizeText(el.innerText || el.textContent || '');
+      if (!isImagineEditText(txt) || leafSeen.has(el)) continue;
+      leafSeen.add(el);
+      const clickable = el.closest(
+        'button, a, [role="button"], [role="menuitem"], [role="option"], [role="tab"]'
+      );
+      if (clickable) {
+        if (!skip(clickable)) mark(clickable, 'imagine');
+        continue;
       }
+      let target = el;
+      let parent = el.parentElement;
+      const stopAt = layers || el.closest('dialog, [role="dialog"]') || document.body;
+      for (let i = 0; i < 6 && parent && parent !== stopAt && parent !== document.body; i++) {
+        const hasProtected = !!parent.querySelector(
+          'button[aria-label*="プロフィール画像"], button[aria-label*="ヘッダー画像"], button[aria-label*="banner" i], button[aria-label*="photo" i], button[aria-label*="picture" i], input[type="file"]'
+        );
+        if (hasProtected) break;
+        target = parent;
+        if (parent.querySelector('button')) break;
+        parent = parent.parentElement;
+      }
+      mark(target, 'imagine');
     }
   }
 
@@ -357,5 +359,5 @@
   }
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.profileCleanup = { cleanProfileElements, innermostBlocks };
+  window.__BetterXFeatures.profileCleanup = { cleanProfileElements, innermostBlocks, isProfileRoute };
 })();

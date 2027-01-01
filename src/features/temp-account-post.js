@@ -5,6 +5,9 @@
   let navigatedToReturnPath = false;
   let switching = false;
   let skipLeavePromptUntil = 0;
+  let popoverCleanup = null;
+  let popoverOpenTimer = null;
+  const switchHandlers = new WeakMap();
 
   window.addEventListener(
     'beforeunload',
@@ -15,8 +18,16 @@
   );
 
   function closePopover() {
+    if (popoverOpenTimer) {
+      clearTimeout(popoverOpenTimer);
+      popoverOpenTimer = null;
+    }
     const existing = document.getElementById('betterx-account-popover');
     if (existing) existing.remove();
+    if (popoverCleanup) {
+      popoverCleanup();
+      popoverCleanup = null;
+    }
   }
 
   const SUBMIT_LABEL_RE = /^(post|reply|post all|schedule|update|ポスト|投稿|返信|すべてポスト|すべて投稿|予約|更新|ポストする|投稿する|返信する|予約する|更新する)$/i;
@@ -46,17 +57,6 @@
     if (legacy) return legacy;
     const buttons = Array.from(root.querySelectorAll?.('button') || []).filter(isSubmitButton);
     return buttons[buttons.length - 1] || null;
-  }
-
-  function findMoreButton(root) {
-    if (!root) return null;
-    return (
-      Array.from(root.querySelectorAll?.('button[aria-label]') || []).find((b) => {
-        if (!isVisible(b)) return false;
-        const label = (b.getAttribute('aria-label') || '').trim();
-        return /^(more|もっと見る|その他)$/i.test(label);
-      }) || null
-    );
   }
 
   function findComposerRoot(textareaEl) {
@@ -330,10 +330,21 @@
     tryRestoreComposerDraft();
   }
 
-  function abortSwitch() {
+  function abortSwitch(menuOpened = false) {
+    switching = false;
     clearDraftPayload();
     window.__BetterXFeatures.composerMedia.take();
     st.showToast(cfg.t('switchFailedToast'), 5000);
+    // Failed or timed-out switches can leave the account menu open.
+    if (!menuOpened || !hasOpenAccountMenu()) return;
+    let tries = 0;
+    const closeMenu = () => {
+      if (tries >= 3 || !hasOpenAccountMenu()) return;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tries++;
+      if (tries < 3) setTimeout(closeMenu, 80);
+    };
+    closeMenu();
   }
 
   function findAccountSwitcherButton() {
@@ -376,6 +387,13 @@
     return cells;
   }
 
+  function hasOpenAccountMenu() {
+    if (getAccountMenuCells().length > 0) return true;
+    return Array.from(
+      document.querySelectorAll('[role="menu"], [data-slot="xds-menu-content"]')
+    ).some(isVisible);
+  }
+
   async function triggerSafeNativeSwitch(targetHandle, textareaEl) {
     closePopover();
     const currentUser = (st.getUsername() || '').toLowerCase();
@@ -385,14 +403,13 @@
       return;
     }
 
+    if (!textareaEl || !textareaEl.isConnected) textareaEl = findComposerTextarea();
     switching = true;
     try {
       await saveComposerDraft(textareaEl);
     } catch {
       abortSwitch();
       return;
-    } finally {
-      switching = false;
     }
 
     const switcherBtn = findAccountSwitcherButton();
@@ -411,12 +428,13 @@
         return m && m[1].toLowerCase() === targetHandle.toLowerCase();
       });
       if (targetCell) {
+        switching = false;
         skipLeavePromptUntil = Date.now() + 15000;
         targetCell.click();
         return;
       }
       if (attempts < 35) setTimeout(tryClickTarget, 100);
-      else abortSwitch();
+      else abortSwitch(true);
     };
     setTimeout(tryClickTarget, 80);
   }
@@ -430,7 +448,7 @@
     popover.id = 'betterx-account-popover';
     popover.className = 'bx-account-popover';
 
-    const top = Math.min(rect.bottom + 8, window.innerHeight - 240);
+    const top = Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - 240));
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - 296));
     popover.style.top = `${top}px`;
     popover.style.left = `${left}px`;
@@ -485,7 +503,11 @@
         btn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          triggerSafeNativeSwitch(acc.handle, composerRef.textarea);
+          const textarea =
+            composerRef.textarea && composerRef.textarea.isConnected
+              ? composerRef.textarea
+              : findComposerTextarea();
+          triggerSafeNativeSwitch(acc.handle, textarea);
         });
 
         body.appendChild(btn);
@@ -495,12 +517,27 @@
     document.body.appendChild(popover);
 
     const onOutsideClick = (e) => {
+      if (!popover.isConnected) {
+        closePopover();
+        return;
+      }
       if (!popover.contains(e.target) && !anchorEl.contains(e.target)) {
         closePopover();
-        document.removeEventListener('mousedown', onOutsideClick, true);
       }
     };
-    setTimeout(() => document.addEventListener('mousedown', onOutsideClick, true), 0);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closePopover();
+    };
+    popoverCleanup = () => {
+      document.removeEventListener('mousedown', onOutsideClick, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+    popoverOpenTimer = setTimeout(() => {
+      popoverOpenTimer = null;
+      if (!popover.isConnected) return;
+      document.addEventListener('mousedown', onOutsideClick, true);
+      document.addEventListener('keydown', onKeyDown, true);
+    }, 0);
   }
 
   function normalizeAvatarSrc(src) {
@@ -582,9 +619,41 @@
     return Array.from(found);
   }
 
+  function applySwitchTitle(el) {
+    if (!el || typeof el.setAttribute !== 'function') return;
+    if (!el.hasAttribute('data-bx-orig-title')) {
+      el.setAttribute('data-bx-orig-title', el.getAttribute('title') ?? '');
+    }
+    el.title = cfg.t('switchAccountTooltip');
+  }
+
+  function clearComposerAvatarSwitchers() {
+    for (const el of document.querySelectorAll('.bx-composer-avatar-switchable')) {
+      el.classList.remove('bx-composer-avatar-switchable');
+    }
+    for (const el of document.querySelectorAll('[data-bx-orig-title]')) {
+      const original = el.getAttribute('data-bx-orig-title');
+      if (original) el.setAttribute('title', original);
+      else el.removeAttribute('title');
+      el.removeAttribute('data-bx-orig-title');
+    }
+    for (const el of document.querySelectorAll('[data-bx-switcher-bound="1"]')) {
+      const handler = switchHandlers.get(el);
+      if (handler) el.removeEventListener('click', handler, true);
+      switchHandlers.delete(el);
+      el.removeAttribute('data-bx-switcher-bound');
+    }
+  }
+
   function enhanceComposerAvatars() {
     tryRestoreComposerDraft();
-    if (!st.state.settings.composerAccountSwitcher) return;
+    if (!st.state.settings.composerAccountSwitcher) {
+      closePopover();
+      if (document.querySelector('.bx-composer-avatar-switchable, [data-bx-switcher-bound="1"]')) {
+        clearComposerAvatarSwitchers();
+      }
+      return;
+    }
     const currentUser = (st.getUsername() || '').toLowerCase();
     if (!currentUser) return;
 
@@ -596,23 +665,23 @@
 
       clickTarget.dataset.bxSwitcherBound = '1';
       clickTarget.classList.add('bx-composer-avatar-switchable');
-      clickTarget.title = cfg.t('switchAccountTooltip');
-      if (avatar !== clickTarget) avatar.title = cfg.t('switchAccountTooltip');
+      applySwitchTitle(clickTarget);
+      if (avatar !== clickTarget) applySwitchTitle(avatar);
 
       const ref = { avatar, textarea: ta };
-      clickTarget.addEventListener(
-        'click',
-        (event) => {
-          if (!st.state.settings.composerAccountSwitcher) return;
-          event.preventDefault();
-          event.stopPropagation();
-          openPopover(ref);
-        },
-        true
-      );
+      const onSwitchClick = (event) => {
+        if (!st.state.settings.composerAccountSwitcher) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!ref.textarea || !ref.textarea.isConnected) {
+          ref.textarea = findComposerTextarea();
+        }
+        openPopover(ref);
+      };
+      switchHandlers.set(clickTarget, onSwitchClick);
+      clickTarget.addEventListener('click', onSwitchClick, true);
     }
   }
-
   window.addEventListener('bx:accounts', (event) => {
     if (Array.isArray(event.detail) && event.detail.length > 0) {
       st.state.cachedAccounts = event.detail;

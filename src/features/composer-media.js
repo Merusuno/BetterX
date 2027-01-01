@@ -2,6 +2,8 @@
   const DB_NAME = 'betterx_draft_media';
   const STORE = 'drafts';
   const MAX_RECENT = 12;
+  const SUBMIT_LABEL_RE =
+    /^(post|reply|post all|ポスト|投稿|返信|すべてポスト|すべて投稿|ポストする|投稿する|返信する)$/i;
 
   const { waitFor } = window.__BetterXState;
 
@@ -22,10 +24,22 @@
   document.addEventListener('paste', (e) => rememberFiles(e.clipboardData?.files), true);
   document.addEventListener('drop', (e) => rememberFiles(e.dataTransfer?.files), true);
 
+  function isSubmitButtonClick(target) {
+    const btn = target?.closest?.(
+      'button, [role="button"], [data-testid="tweetButton"], [data-testid="tweetButtonInline"]'
+    );
+    if (!btn) return false;
+    if (btn.matches?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]')) return true;
+    if (btn.tagName !== 'BUTTON' && btn.getAttribute?.('data-slot') !== 'xds-button') return false;
+    const text = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+    const aria = (btn.getAttribute('aria-label') || '').trim();
+    return SUBMIT_LABEL_RE.test(text) || SUBMIT_LABEL_RE.test(aria);
+  }
+
   document.addEventListener(
     'click',
     (e) => {
-      if (e.target?.closest?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]')) recentFiles = [];
+      if (isSubmitButtonClick(e.target)) recentFiles = [];
     },
     true
   );
@@ -54,8 +68,9 @@
   const sourceOf = (el) => el.currentSrc || el.src || '';
 
   function toFile(blob, index) {
-    const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('quicktime', 'mov');
-    return new File([blob], `media-${index + 1}.${ext}`, { type: blob.type });
+    const mime = String(blob.type || '').split(';')[0].trim();
+    const ext = (mime.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('quicktime', 'mov');
+    return new File([blob], `media-${index + 1}.${ext}`, { type: mime });
   }
 
   async function fetchBlob(url) {
@@ -104,7 +119,12 @@
     const box = img.getBoundingClientRect();
     const x = box.left + box.width / 2;
     const y = box.top + box.height / 2;
-    const scope = img.closest('[role="group"]') || img.closest('[data-testid="attachments"]');
+    const scope =
+      img.closest('[role="group"]') ||
+      img.closest('[data-testid="attachments"]') ||
+      img.closest('[data-media-tile], [data-tile-slot]') ||
+      img.parentElement;
+    if (!scope) return null;
     return Array.from(scope.querySelectorAll('button')).find((b) => {
       const r = b.getBoundingClientRect();
       return r.left <= x && x <= r.right && r.top <= y && y <= r.bottom;
@@ -113,6 +133,7 @@
 
   async function getSource(root, index) {
     const el = getMediaElements(root)[index];
+    if (!el) return { url: '', isStill: false };
     const before = sourceOf(el);
     const play = el.tagName === 'IMG' && !before.startsWith('blob:') ? findPlayButton(el) : null;
     if (!play) return { url: before, isStill: false };

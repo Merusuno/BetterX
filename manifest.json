@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "BetterX",
-  "version": "0.9.4",
-  "description": "Customize X sidebars, dual timelines, profile clutter, new-account dimming, and temporary composer account switching.",
+  "version": "0.10.0",
+  "description": "Customize X sidebars, dual timelines, profile clutter, new-account dimming, temporary composer account switching, and profile stats.",
   "permissions": [
     "storage",
     "downloads",
@@ -63,6 +63,7 @@
         "src/features/notifications-filter.js",
         "src/features/notification-bubble.js",
         "src/features/new-account-dim.js",
+        "src/features/profile-stats.js",
         "src/features/video-download.js",
         "src/features/composer-extras.js",
         "src/features/composer-media.js",
