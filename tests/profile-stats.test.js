@@ -27,6 +27,7 @@ function matchesFakeSelector(el, selector) {
   if (selector === 'a[href]') return el.tagName === 'A' && el.hasAttribute('href');
   if (selector === '[data-bx-profile-stat]') return el.hasAttribute('data-bx-profile-stat');
   if (selector === 'main') return el.tagName === 'MAIN';
+  if (selector === 'span') return el.tagName === 'SPAN';
   throw new Error('unsupported fake selector: ' + selector);
 }
 
@@ -147,7 +148,7 @@ function buildProfile(handle = 'XcorpJP') {
   return { main, row, following, followers };
 }
 
-function loadFeature({ main, pathname = '/XcorpJP', settings = { showProfileStats: true }, fetchImpl, cookie = '' } = {}) {
+function loadFeature({ main, pathname = '/XcorpJP', settings = { showProfileStats: true }, fetchImpl, cookie = '', getComputedStyleImpl } = {}) {
   const document = createDocument(main);
   document.cookie = cookie;
   const calls = [];
@@ -161,9 +162,11 @@ function loadFeature({ main, pathname = '/XcorpJP', settings = { showProfileStat
     __BetterXD: { getPrimaryColumn: () => main || null },
   };
   const location = { pathname, origin: 'https://x.com' };
-  vm.runInNewContext(source('features/profile-stats.js'), {
+  const context = {
     window, document, location, fetch: fetchStub, URL, setTimeout, Promise, console,
-  });
+  };
+  if (getComputedStyleImpl) context.getComputedStyle = getComputedStyleImpl;
+  vm.runInNewContext(source('features/profile-stats.js'), context);
   return { window, feature: window.__BetterXFeatures.profileStats, calls, document, location };
 }
 
@@ -398,4 +401,87 @@ test('showProfileStats is enabled by default and normalized only from booleans',
   assert.equal(cfg.normalizeSettings({ showProfileStats: false }).showProfileStats, false);
   assert.equal(cfg.normalizeSettings({ showProfileStats: 'no' }).showProfileStats, true);
   assert.equal(Array.isArray(cfg.t('showProfileStats')), true);
+});
+
+function buildStylableProfile({ tailwind = false } = {}) {
+  const main = new FakeElement('main');
+  const row = new FakeElement('div');
+  row.__computed = { columnGap: tailwind ? '20px' : 'normal' };
+  const natives = [];
+  for (const [href, value, label] of [
+    ['/XcorpJP/following', '14', 'フォロー中'],
+    ['/XcorpJP/verified_followers', '193.7万', 'フォロワー'],
+  ]) {
+    const wrapper = new FakeElement('div');
+    wrapper.__computed = { marginRight: !tailwind && natives.length === 0 ? '20px' : '0px' };
+    const anchor = new FakeElement('a');
+    anchor.setAttribute('href', href);
+    const valueEl = new FakeElement('span');
+    valueEl.textContent = value;
+    valueEl.__computed = { fontFamily: 'X', fontSize: '14px', fontWeight: '700', lineHeight: '19px', color: 'rgb(231, 233, 234)' };
+    const labelEl = new FakeElement('span');
+    labelEl.textContent = label;
+    labelEl.__computed = { fontFamily: 'X', fontSize: '14px', fontWeight: '400', lineHeight: '19px', color: 'rgb(113, 118, 123)' };
+    anchor.appendChild(valueEl);
+    anchor.appendChild(labelEl);
+    wrapper.appendChild(anchor);
+    row.appendChild(wrapper);
+    natives.push(wrapper);
+  }
+  main.appendChild(row);
+  return { main, row, natives };
+}
+
+test('profile stats mirror the native gap and typography in the css-* profile layout', async () => {
+  const { main, row } = buildStylableProfile();
+  const getComputedStyleImpl = (el) => {
+    if (el === row && row.getAttribute('data-bx-profile-stat-row') === '1') {
+      return { ...el.__computed, columnGap: '20px' };
+    }
+    return el.__computed || {};
+  };
+  const { feature, window } = loadFeature({
+    main,
+    fetchImpl: async () => ({ ok: true, json: async () => legacyPayload() }),
+    getComputedStyleImpl,
+  });
+  feature.applyProfileStats();
+  await flush();
+  const nodes = statNodes(row);
+  assert.equal(nodes.length, 4);
+  assert.equal(row.getAttribute('data-bx-profile-stat-row'), '1');
+  assert.equal(nodes[0].children[0].style.fontWeight, '700');
+  assert.equal(nodes[0].children[0].style.fontSize, '14px');
+  assert.equal(nodes[0].children[0].style.lineHeight, '19px');
+  assert.equal(nodes[0].children[1].style.fontWeight, '400');
+  assert.equal(nodes[0].children[1].style.color, 'rgb(113, 118, 123)');
+
+  feature.applyProfileStats();
+  assert.equal(row.getAttribute('data-bx-profile-stat-row'), '1', 'the injected gap must not be mistaken for X\'s own gap');
+
+  window.__BetterXState.state.settings.showProfileStats = false;
+  feature.applyProfileStats();
+  assert.equal(statNodes(row).length, 0);
+  assert.equal(row.getAttribute('data-bx-profile-stat-row'), null);
+
+  window.__BetterXState.state.settings.showProfileStats = true;
+  feature.applyProfileStats();
+  await flush();
+  assert.equal(row.getAttribute('data-bx-profile-stat-row'), '1');
+});
+
+test('profile stats leave a native Tailwind gap-x-5 row alone and copy its text styles', async () => {
+  const { main, row } = buildStylableProfile({ tailwind: true });
+  const { feature } = loadFeature({
+    main,
+    fetchImpl: async () => ({ ok: true, json: async () => legacyPayload() }),
+    getComputedStyleImpl: (el) => el.__computed || {},
+  });
+  feature.applyProfileStats();
+  await flush();
+  const nodes = statNodes(row);
+  assert.equal(nodes.length, 4);
+  assert.equal(row.getAttribute('data-bx-profile-stat-row'), null);
+  assert.equal(nodes[0].children[0].style.fontWeight, '700');
+  assert.equal(nodes[0].children[1].style.color, 'rgb(113, 118, 123)');
 });

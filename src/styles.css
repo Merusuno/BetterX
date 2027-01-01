@@ -130,6 +130,30 @@ html[data-bx-hide-profile-xmoney="1"] [data-testid="primaryColumn"] [data-bx-pro
   display: none !important;
 }
 
+/* Profile stats injected into the follow counts. The Tailwind profile row
+   already has gap-x-5; the css-* layout spaces only its first link with a
+   margin-right. In the latter, give the row a real gap and drop that margin so
+   injected stats and wrapped lines line up with the Tailwind layout. */
+[data-bx-profile-stat-row="1"] {
+  column-gap: var(--bx-profile-stat-gap, 20px) !important;
+}
+
+[data-bx-profile-stat-row="1"] > :not([data-bx-profile-stat]) {
+  margin-right: 0 !important;
+}
+
+.bx-profile-stat {
+  white-space: nowrap;
+}
+
+.bx-profile-stat-value {
+  font-weight: 600;
+}
+
+.bx-profile-stat-label {
+  color: var(--bx-text-muted);
+}
+
 [data-bx-notif-hidden="1"] {
   display: none !important;
 }

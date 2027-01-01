@@ -294,21 +294,95 @@
     );
   }
 
+  const STAT_ROW_ATTR = 'data-bx-profile-stat-row';
+
+  function getNativeStatTextParts(row) {
+    if (!row || typeof row.querySelectorAll !== 'function') return null;
+    for (const anchor of Array.from(row.querySelectorAll('a[href]'))) {
+      if (anchor.closest?.('[data-bx-profile-stat]')) continue;
+      const href = (anchor.getAttribute('href') || '').split(/[?#]/)[0];
+      if (!/\/(?:following|followers|verified_followers)$/i.test(href)) continue;
+      const leaves = Array.from(anchor.querySelectorAll('span')).filter(
+        (span) => span.children.length === 0 && (span.textContent || '').trim().length > 0
+      );
+      if (leaves.length >= 2) return { value: leaves[0], label: leaves[leaves.length - 1] };
+    }
+    return null;
+  }
+
+  function copyComputedTextStyle(target, source) {
+    if (!target || !source || !target.style) return;
+    try {
+      const cs = getComputedStyle(source);
+      target.style.fontFamily = cs.fontFamily;
+      target.style.fontSize = cs.fontSize;
+      target.style.fontWeight = cs.fontWeight;
+      target.style.lineHeight = cs.lineHeight;
+      target.style.color = cs.color;
+    } catch {}
+  }
+
+  // X has two profile layouts in circulation: a Tailwind one where the row
+  // uses gap-x-5, and a css-* one where only the first link carries a
+  // margin-right. Mirror the native spacing and typography so the injected
+  // values look the same in both.
+  function syncStatRow(row) {
+    if (!row || typeof getComputedStyle !== 'function') return;
+    const nodes = getStatChildren(row);
+    if (nodes.length === 0) {
+      row.removeAttribute?.(STAT_ROW_ATTR);
+      return;
+    }
+    // Once the attribute is set, the computed gap is our own column-gap; do
+    // not mistake it for X's native gap and remove the attribute again.
+    if (row.getAttribute(STAT_ROW_ATTR) !== '1') {
+      let gap = 0;
+      try {
+        gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      } catch {}
+      if (gap <= 0) {
+        let margin = 0;
+        try {
+          const first = Array.from(row.children || []).find(
+            (el) => el.getAttribute?.('data-bx-profile-stat') === null
+          );
+          if (first) margin = parseFloat(getComputedStyle(first).marginRight) || 0;
+        } catch {}
+        const spacing = margin > 0 ? margin : 20;
+        row.setAttribute(STAT_ROW_ATTR, '1');
+        row.style?.setProperty?.('--bx-profile-stat-gap', `${spacing}px`);
+      }
+    }
+    const native = getNativeStatTextParts(row);
+    if (!native) return;
+    for (const node of nodes) {
+      copyComputedTextStyle(node.children?.[0], native.value);
+      copyComputedTextStyle(node.children?.[1], native.label);
+    }
+  }
+
+  function removeStatNode(el) {
+    if (!el) return;
+    const row = el.parentElement;
+    removeNode(el);
+    if (row && getStatChildren(row).length === 0) row.removeAttribute?.(STAT_ROW_ATTR);
+  }
+
   function createStatNode(entry, handleKey) {
     const wrap = document.createElement('div');
     wrap.setAttribute('data-bx-profile-stat', entry.key);
     wrap.setAttribute('data-bx-stat-handle', handleKey);
     wrap.setAttribute('data-bx-stat-value', entry.value);
-    wrap.className = 'max-w-full text-body font-normal text-primary';
+    wrap.className = 'bx-profile-stat';
     wrap.title = entry.title || '';
     wrap.style.cursor = 'default';
 
     const valueEl = document.createElement('span');
-    valueEl.className = 'max-w-full text-subtext1 font-semibold text-primary';
+    valueEl.className = 'bx-profile-stat-value';
     valueEl.textContent = entry.value;
 
     const labelEl = document.createElement('span');
-    labelEl.className = 'max-w-full text-subtext1 font-normal text-secondary';
+    labelEl.className = 'bx-profile-stat-label';
     labelEl.textContent = ` ${entry.label}`;
 
     wrap.appendChild(valueEl);
@@ -328,7 +402,7 @@
   function removeAllStatNodes() {
     if (typeof document.querySelectorAll !== 'function') return;
     for (const el of Array.from(document.querySelectorAll('[data-bx-profile-stat]'))) {
-      removeNode(el);
+      removeStatNode(el);
     }
     lastRowLookup = null;
   }
@@ -336,7 +410,7 @@
   function removeStatNodesWithOtherHandle(handleKey) {
     if (typeof document.querySelectorAll !== 'function') return;
     for (const el of Array.from(document.querySelectorAll('[data-bx-profile-stat]'))) {
-      if (el.getAttribute('data-bx-stat-handle') !== handleKey) removeNode(el);
+      if (el.getAttribute('data-bx-stat-handle') !== handleKey) removeStatNode(el);
     }
   }
 
@@ -347,7 +421,7 @@
     for (const node of existing) {
       const key = node.getAttribute('data-bx-profile-stat');
       if (!wanted.has(key) || node.getAttribute('data-bx-stat-handle') !== handleKey) {
-        removeNode(node);
+        removeStatNode(node);
       }
     }
     for (const entry of entries) {
@@ -363,6 +437,7 @@
       }
       updateStatNode(node, entry);
     }
+    syncStatRow(row);
   }
 
   function requestStats(handle) {
@@ -428,5 +503,6 @@
     getProfileHandle,
     findStatsRow,
     getStatEntries,
+    syncStatRow,
   };
 })();
