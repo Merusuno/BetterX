@@ -128,18 +128,20 @@
       if (!dragState.itemId || dragState.itemId === itemId) return;
       e.preventDefault();
       e.stopPropagation();
+      const draggedId = dragState.itemId;
 
       const rect = row.getBoundingClientRect();
       const isAfter = e.clientY > rect.top + rect.height / 2;
       const listWithoutDragged = (
         zone === 'sidebar' ? st.state.settings.sidebarOrder : st.state.settings.moreOrder
-      ).filter((id) => id !== dragState.itemId);
+      ).filter((id) => id !== draggedId);
 
       const targetIdx = listWithoutDragged.indexOf(itemId);
       const insertIdx = targetIdx === -1 ? listWithoutDragged.length : targetIdx + (isAfter ? 1 : 0);
 
       clearDropIndicators(panel);
-      moveNavItem(dragState.itemId, zone, insertIdx);
+      dragState = { itemId: null };
+      moveNavItem(draggedId, zone, insertIdx);
     });
 
     return row;
@@ -200,7 +202,9 @@
       e.preventDefault();
       clearDropIndicators(panel);
       const list = zone === 'sidebar' ? st.state.settings.sidebarOrder : st.state.settings.moreOrder;
-      moveNavItem(dragState.itemId, zone, list.length);
+      const draggedId = dragState.itemId;
+      dragState = { itemId: null };
+      moveNavItem(draggedId, zone, list.length);
     });
 
     section.appendChild(dropzone);

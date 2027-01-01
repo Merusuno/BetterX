@@ -14,6 +14,7 @@
   let knownChatRoots = [];
   let knownChatHintScopes = [];
   let hadNotifMarkers = false;
+  let chatHidingActive = false;
 
   function isNotificationsPage() {
     return location.pathname === '/notifications' || location.pathname.startsWith('/notifications/');
@@ -292,17 +293,43 @@
     }
   }
 
+  function cleanupChatRecommendationHiding() {
+    const roots = [];
+    const legacy = document.querySelector('[data-testid="xchatEmbedRoute"]');
+    if (legacy?.shadowRoot) roots.push(legacy.shadowRoot);
+    for (const root of knownChatRoots) {
+      if (root && !roots.includes(root)) roots.push(root);
+    }
+    for (const root of roots) removeChatStyle(root);
+    document.getElementById(CHAT_DOC_STYLE_ID)?.remove();
+    for (const el of document.querySelectorAll('[data-bx-chat-rec-hidden]')) {
+      el.removeAttribute('data-bx-chat-rec-hidden');
+    }
+    knownChatRoots = [];
+    knownChatHintScopes = [];
+    lastChatScan = 0;
+    chatHidingActive = false;
+  }
+
   function applyChatRecommendationHiding(hide) {
-    const { roots, scopes } = getChatTargets();
     if (!hide) {
-      for (const root of roots) removeChatStyle(root);
-      document.getElementById(CHAT_DOC_STYLE_ID)?.remove();
-      for (const el of document.querySelectorAll('[data-bx-chat-rec-hidden]')) {
-        el.removeAttribute('data-bx-chat-rec-hidden');
-      }
+      // Avoid the full-DOM shadow-root scan while hiding is turned off. Only
+      // clean up when a previous pass actually applied styles or markers.
+      const applied =
+        chatHidingActive ||
+        Boolean(document.getElementById(CHAT_DOC_STYLE_ID)) ||
+        Boolean(document.querySelector('[data-bx-chat-rec-hidden="1"]')) ||
+        knownChatRoots.some(
+          (root) =>
+            root?.getElementById?.(CHAT_STYLE_ID) || root?.querySelector?.(`#${CHAT_STYLE_ID}`)
+        );
+      if (!applied) return;
+      cleanupChatRecommendationHiding();
       return;
     }
 
+    chatHidingActive = true;
+    const { roots, scopes } = getChatTargets();
     let docStyle = document.getElementById(CHAT_DOC_STYLE_ID);
     if (!docStyle) {
       docStyle = document.createElement('style');
@@ -314,6 +341,10 @@
     }
 
     for (const root of roots) {
+      if (!isChatRoot(root)) {
+        removeChatStyle(root);
+        continue;
+      }
       let style = root.getElementById?.(CHAT_STYLE_ID) || root.querySelector?.(`#${CHAT_STYLE_ID}`);
       if (!style) {
         style = document.createElement('style');
@@ -323,7 +354,7 @@
       } else if (style.textContent !== CHAT_HIDE_CSS) {
         style.textContent = CHAT_HIDE_CSS;
       }
-      if (isChatRoot(root)) markChatRecommendations(root);
+      markChatRecommendations(root);
     }
 
     for (const scope of scopes) markChatRecommendations(scope);

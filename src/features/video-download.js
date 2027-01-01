@@ -2,6 +2,7 @@
   const cfg = window.__BetterXConfig;
   const st = window.__BetterXState;
   const videoUrls = new Map();
+  const MAX_VIDEO_URLS = 3000;
 
   // The player requests the poster as ?format=jpg&name=..., the API lists it as .jpg.
   const posterKey = (url) => url.split('?')[0].replace(/\.\w+$/, '');
@@ -92,9 +93,15 @@
 
   window.addEventListener('bx:videos', (event) => {
     for (const [poster, url] of Object.entries(event.detail || {})) videoUrls.set(posterKey(poster), url);
+    while (videoUrls.size > MAX_VIDEO_URLS) {
+      videoUrls.delete(videoUrls.keys().next().value);
+    }
     applyVideoDownload();
   });
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.videoDownload = { applyVideoDownload };
+  window.__BetterXFeatures.videoDownload = {
+    applyVideoDownload,
+    getVideoUrlCount: () => videoUrls.size,
+  };
 })();

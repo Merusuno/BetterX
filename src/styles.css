@@ -1139,13 +1139,6 @@ section[aria-labelledby="root-header"].bx-active-override [data-testid="activeRo
   background-color: var(--bx-bg-hover);
 }
 
-.bx-radio-row input[type="radio"] {
-  accent-color: var(--bx-accent);
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-}
-
 .bx-select-row {
   display: flex;
   align-items: center;

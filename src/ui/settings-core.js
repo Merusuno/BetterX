@@ -1109,7 +1109,10 @@
     bindTabWrapClick(wrap);
 
     const hashView = parseViewFromHash();
-    if (hashView && !st.state.activeView) st.state.activeView = hashView;
+    if (hashView && !st.state.activeView) {
+      if (savedNativeTitle === null) savedNativeTitle = document.title;
+      st.state.activeView = hashView;
+    }
     syncTabActiveState(Boolean(st.state.activeView));
     if (st.state.activeView) renderPanelState(false);
   }

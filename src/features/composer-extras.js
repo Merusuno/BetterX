@@ -52,13 +52,6 @@
     );
   }
 
-  function hasDataIcon(el, names) {
-    if (!el || !names || names.length === 0) return false;
-    return Array.from(el.querySelectorAll('svg[data-icon]')).some((svg) =>
-      names.includes(svg.getAttribute('data-icon'))
-    );
-  }
-
   function setFieldValue(el, value) {
     if (!el) return;
     const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -187,10 +180,12 @@
 
   async function openDisclosureMenu(getRoot) {
     let trigger = findDisclosureTrigger(getRoot());
+    let openedMore = false;
     if (!trigger) {
       const more = findMoreButton(getRoot());
       if (!more) return false;
       more.click();
+      openedMore = true;
       await sleep(150);
       const item = await waitFor(
         () =>
@@ -201,7 +196,10 @@
           )[0] || null,
         2000
       );
-      if (!item) return false;
+      if (!item) {
+        await closeOpenMenus();
+        return false;
+      }
       trigger = item;
     }
     // xds submenus can open on hover; fall back to a click.
@@ -215,7 +213,19 @@
       trigger.click();
       await sleep(150);
     }
-    return Boolean(await waitFor(() => getDisclosureCheckboxPair().boxes.length > 0, 2500));
+    const opened = Boolean(
+      await waitFor(() => getDisclosureCheckboxPair().boxes.length > 0, 2500)
+    );
+    if (!opened && openedMore) await closeOpenMenus();
+    return opened;
+  }
+
+  async function closeOpenMenus() {
+    for (let i = 0; i < 4; i++) {
+      if (getCheckboxes().length === 0 && visibleMenuItems().length === 0) return;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await sleep(100);
+    }
   }
 
   async function restoreDisclosureNew(getRoot, wanted) {
@@ -419,12 +429,18 @@
 
   async function restorePoll(getRoot, poll) {
     if (getPollInputs(getRoot()).length === 0) {
-      const btn = await waitFor(() =>
-        getRoot().querySelector('[data-testid="createPollButton"]:not([disabled])') ||
-        Array.from(getRoot().querySelectorAll('button')).find(
-          (b) => isVisible(b) && !isDisabled(b) && /add poll|poll|投票/i.test(`${textOf(b)} ${b.getAttribute('aria-label') || ''}`)
-        )
-      );
+      const btn = await waitFor(() => {
+        const root = getRoot();
+        return (
+          root?.querySelector('[data-testid="createPollButton"]:not([disabled])') ||
+          Array.from(root?.querySelectorAll('button') || []).find(
+            (b) =>
+              isVisible(b) &&
+              !isDisabled(b) &&
+              /add poll|poll|投票/i.test(`${textOf(b)} ${b.getAttribute('aria-label') || ''}`)
+          )
+        );
+      });
       if (!btn) return false;
       btn.click();
       if (!(await waitFor(() => getPollInputs(getRoot()).length >= 2))) return false;
@@ -445,12 +461,12 @@
 
     const mismatched = () =>
       POLL_LENGTH_IDS.filter((id) => {
-        const select = getRoot().querySelector(`[data-testid="${id}"]`);
+        const select = getRoot()?.querySelector(`[data-testid="${id}"]`);
         return select && poll.length?.[id] != null && select.value !== poll.length[id];
       });
     for (let pass = 0; pass < 3 && mismatched().length > 0; pass++) {
       for (const id of mismatched()) {
-        setFieldValue(getRoot().querySelector(`[data-testid="${id}"]`), poll.length[id]);
+        setFieldValue(getRoot()?.querySelector(`[data-testid="${id}"]`), poll.length[id]);
         await sleep(80);
       }
     }
@@ -462,7 +478,7 @@
 
   async function restoreDisclosureLegacy(getRoot, wanted) {
     const btn = await waitFor(() =>
-      getRoot().querySelector('[data-testid="contentDisclosureButton"]:not([disabled])')
+      getRoot()?.querySelector('[data-testid="contentDisclosureButton"]:not([disabled])')
     );
     if (!btn) return false;
     btn.click();
@@ -472,12 +488,14 @@
     if (!(await waitFor(() => getSwitches().length === 2))) return false;
     const targets = [wanted.paid, wanted.ai];
     for (let i = 0; i < targets.length; i++) {
-      if (getSwitches()[i].checked !== targets[i]) {
-        getSwitches()[i].click();
+      const sw = getSwitches()[i];
+      if (!sw) return false;
+      if (sw.checked !== targets[i]) {
+        sw.click();
         await sleep(120);
       }
     }
-    getSwitches()[0].closest('[role="dialog"]').querySelector('button')?.click();
+    getSwitches()[0]?.closest('[role="dialog"]')?.querySelector('button')?.click();
     if (!(await waitFor(() => getSwitches().length === 0))) return false;
 
     return Boolean(
@@ -716,13 +734,27 @@
     return ok;
   }
 
+  async function closeScheduleDialog(dialog) {
+    try {
+      dialog?.querySelector('[data-testid="app-bar-close"]')?.click();
+    } catch {}
+    await sleep(150);
+    for (let i = 0; i < 4; i++) {
+      if (!findScheduleDialog()) return;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await sleep(120);
+    }
+  }
+
   async function restoreSchedule(getRoot, schedule) {
     if (!schedule || schedule.unknown) return false;
     let trigger = findScheduleTrigger(getRoot());
+    let openedMore = false;
     if (!trigger) {
       const more = findMoreButton(getRoot());
       if (more) {
         more.click();
+        openedMore = true;
         await sleep(150);
         const item = await waitFor(
           () =>
@@ -738,7 +770,10 @@
         }
       }
     }
-    if (!trigger) return false;
+    if (!trigger) {
+      if (openedMore) await closeOpenMenus();
+      return false;
+    }
     trigger.click();
 
     const oldDialog = await waitFor(() => {
@@ -748,32 +783,42 @@
 
     if (oldDialog && schedule.date && schedule.time) {
       const at = new Date(`${schedule.date}T${schedule.time}`).getTime();
-      if (!(at > Date.now())) return false;
+      if (!(at > Date.now())) {
+        await closeScheduleDialog(oldDialog);
+        return false;
+      }
       const fields = [
         ['input[type="date"]', schedule.date],
         ['input[type="time"]', schedule.time],
       ];
       for (const [selector, value] of fields) {
         const input = await waitFor(() => findScheduleDialog()?.querySelector(selector));
-        if (!input) return false;
+        if (!input) {
+          await closeScheduleDialog(oldDialog);
+          return false;
+        }
         setFieldValue(input, value);
         await sleep(150);
       }
       const dialog = findScheduleDialog();
       if (!dialog || fields.some(([selector, value]) => dialog.querySelector(selector)?.value !== value)) {
-        dialog?.querySelector('[data-testid="app-bar-close"]')?.click();
+        await closeScheduleDialog(dialog || oldDialog);
         return false;
       }
-      dialog.querySelector(SCHEDULE_CONFIRM).click();
+      const confirm = dialog.querySelector(SCHEDULE_CONFIRM);
+      if (!confirm) {
+        await closeScheduleDialog(dialog);
+        return false;
+      }
+      confirm.click();
       return Boolean(
         await waitFor(() => findScheduledIndicator(getRoot()), 3000)
       );
     }
 
-    const ok = await configureNewSchedulePicker(getRoot, schedule);
+    let ok = await configureNewSchedulePicker(getRoot, schedule);
     if (!ok) {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await sleep(100);
+      await closeScheduleDialog(oldDialog || findScheduleDialog());
     }
     return ok;
   }

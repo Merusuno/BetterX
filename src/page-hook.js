@@ -41,13 +41,14 @@
     }
   }
 
-  function extractVideos(obj, out) {
-    if (!obj || typeof obj !== 'object') return;
+  function extractVideos(obj, out, depth = 0, seen = new Set()) {
+    if (!obj || typeof obj !== 'object' || depth > 24 || seen.has(obj)) return;
+    seen.add(obj);
     const best = obj.video_info?.variants
       ?.filter((v) => v.content_type === 'video/mp4')
       .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
     if (best && obj.media_url_https) out[obj.media_url_https] = best.url;
-    for (const v of Object.values(obj)) extractVideos(v, out);
+    for (const v of Object.values(obj)) extractVideos(v, out, depth + 1, seen);
   }
 
   const RECOMMENDED = /recommend|magic_rec/;
@@ -240,15 +241,32 @@
   function countUnreadNotifications(json) {
     const instructions = json?.timeline?.instructions || [];
     const notifications = json?.globalObjects?.notifications || {};
-    const readIndex = Number(
+    // sortIndex is a 64-bit integer serialized as a decimal string. Converting
+    // it with Number() loses precision above 2^53 and breaks unread detection.
+    const parseSortIndex = (value) => {
+      if (typeof value === 'string') {
+        if (!/^\d+$/.test(value)) return null;
+        try {
+          return BigInt(value);
+        } catch {
+          return null;
+        }
+      }
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+        return BigInt(Math.trunc(value));
+      }
+      return null;
+    };
+    const readIndex = parseSortIndex(
       instructions.find((i) => i?.markEntriesUnreadGreaterThanSortIndex)
         ?.markEntriesUnreadGreaterThanSortIndex.sortIndex
     );
-    if (!readIndex) return null;
+    if (readIndex === null || readIndex <= 0n) return null;
     const counts = {};
     for (const entry of instructions.flatMap((i) => i?.addEntries?.entries || [])) {
       const item = entry.content?.item;
-      if (!item?.content || Number(entry.sortIndex) <= readIndex) continue;
+      const entryIndex = parseSortIndex(entry.sortIndex);
+      if (!item?.content || entryIndex === null || entryIndex <= readIndex) continue;
       const kind = classifyNotificationEntry(item, notifications);
       const hasPeople = kind === 'like' || kind === 'retweet' || kind === 'follow';
       counts[kind] = (counts[kind] || 0) + (hasPeople ? countPeople(item, notifications) : 1);
@@ -392,7 +410,9 @@
         if (hasVideo) {
           const videos = {};
           extractVideos(json, videos);
-          window.dispatchEvent(new CustomEvent('bx:videos', { detail: videos }));
+          if (Object.keys(videos).length > 0) {
+            window.dispatchEvent(new CustomEvent('bx:videos', { detail: videos }));
+          }
         }
         if (!wantsUserMeta) return;
         const out = {};
@@ -461,7 +481,7 @@
             sniffJsonResponse(url, this.responseText);
           }
         } catch {}
-      });
+      }, { once: true });
     }
     return origSend.apply(this, arguments);
   };

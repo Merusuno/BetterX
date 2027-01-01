@@ -244,7 +244,7 @@
 
   function tagLegacySidebar(legacySidebar, next) {
     const container =
-      legacySidebar.querySelector('[data-testid="sidebarColumn"] > div > div > div > div > div') ||
+      legacySidebar.querySelector(':scope > div > div > div > div > div') ||
       legacySidebar;
     for (const child of Array.from(container.children)) {
       if (child.nodeType !== 1) continue;

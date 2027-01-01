@@ -7,6 +7,15 @@
   const lookupQueue = [];
   let lookupRunning = false;
   let ownHandle = '';
+  const MAX_USER_META_ENTRIES = 3000;
+  const MAX_LOOKUP_ATTEMPTS = 2000;
+
+  function trimMap(map, max) {
+    while (map.size > max) {
+      const oldest = map.keys().next().value;
+      map.delete(oldest);
+    }
+  }
 
   function getCookie(name) {
     try {
@@ -43,18 +52,43 @@
         const res = await fetch(url, { headers, credentials: 'include' });
         if (!res.ok) continue;
         const json = await res.json();
-        const result = json?.data?.user_result_by_screen_name?.result;
-        const core = result?.core;
+        const primary = json?.data?.user_result_by_screen_name?.result;
+        const secondary = json?.data?.user?.result;
+        const profile = [
+          primary?.core,
+          primary?.legacy,
+          primary,
+          secondary?.core,
+          secondary?.legacy,
+          secondary,
+        ].find(
+          (p) =>
+            p &&
+            (typeof p.created_at_ms === 'number' || typeof p.created_at === 'string')
+        );
+        if (!profile) continue;
         const createdAt =
-          typeof core?.created_at_ms === 'number'
-            ? core.created_at_ms
-            : Date.parse(core?.created_at || '');
+          typeof profile.created_at_ms === 'number'
+            ? profile.created_at_ms
+            : Date.parse(profile.created_at || '');
         if (typeof createdAt !== 'number' || Number.isNaN(createdAt)) continue;
-        const relation = result?.relationship_perspectives || {};
+        const result =
+          primary && [primary.core, primary.legacy, primary].includes(profile)
+            ? primary
+            : secondary || primary;
+        const relation =
+          result?.relationship_perspectives || profile.relationship_perspectives || {};
         return {
           createdAt,
-          following: Boolean(relation.following ?? result.is_following),
-          followedBy: Boolean(relation.followed_by ?? result.followed_by),
+          following: Boolean(
+            relation.following ??
+              result?.is_following ??
+              profile.is_following ??
+              profile.following
+          ),
+          followedBy: Boolean(
+            relation.followed_by ?? result?.followed_by ?? profile.followed_by
+          ),
         };
       } catch {}
     }
@@ -75,11 +109,14 @@
         const meta = await fetchProfileMeta(handle);
         if (meta) {
           st.state.userMetaMap.set(handle, meta);
+          trimMap(st.state.userMetaMap, MAX_USER_META_ENTRIES);
           lookupAttempts.set(handle, { at: Date.now(), ok: true });
+          trimMap(lookupAttempts, MAX_LOOKUP_ATTEMPTS);
           applyNewAccountDimming();
         } else {
           const prev = lookupAttempts.get(handle);
           lookupAttempts.set(handle, { at: prev?.at || Date.now(), ok: false });
+          trimMap(lookupAttempts, MAX_LOOKUP_ATTEMPTS);
         }
       }
     } finally {
@@ -93,6 +130,7 @@
     const prev = lookupAttempts.get(handle);
     if (prev && (prev.ok || Date.now() - prev.at < 60000)) return;
     lookupAttempts.set(handle, { at: Date.now(), ok: false });
+    trimMap(lookupAttempts, MAX_LOOKUP_ATTEMPTS);
     if (!lookupQueue.includes(handle)) lookupQueue.push(handle);
     processLookupQueue();
   }
@@ -144,6 +182,14 @@
     return Array.from(targets);
   }
 
+  function clearNewAccountAttributes(tweet) {
+    for (const target of getAttributeTargets(tweet)) {
+      if (target.hasAttribute('data-bx-new-account')) {
+        target.removeAttribute('data-bx-new-account');
+      }
+    }
+  }
+
   function applyNewAccountDimming() {
     const s = st.state.settings;
     const days = s.newAccountDimDays || 0;
@@ -164,11 +210,18 @@
 
     for (const tw of tweets) {
       const userNameEl = getAuthorElement(tw);
-      if (!userNameEl) continue;
+      if (!userNameEl) {
+        clearNewAccountAttributes(tw);
+        continue;
+      }
       const handle = getHandle(tw);
-      if (!handle) continue;
+      if (!handle) {
+        clearNewAccountAttributes(tw);
+        continue;
+      }
       const meta = st.state.userMetaMap.get(handle);
       if (!meta || typeof meta.createdAt !== 'number') {
+        clearNewAccountAttributes(tw);
         scheduleLookup(handle);
         continue;
       }
@@ -205,11 +258,15 @@
     for (const [handle, meta] of Object.entries(map)) {
       if (meta && typeof meta.createdAt === 'number' && !Number.isNaN(meta.createdAt)) {
         st.state.userMetaMap.set(handle.toLowerCase(), meta);
+        trimMap(st.state.userMetaMap, MAX_USER_META_ENTRIES);
       }
     }
     if (st.state.settings.newAccountDimDays > 0) applyNewAccountDimming();
   });
 
   window.__BetterXFeatures = window.__BetterXFeatures || {};
-  window.__BetterXFeatures.newAccountDim = { applyNewAccountDimming };
+  window.__BetterXFeatures.newAccountDim = {
+    applyNewAccountDimming,
+    fetchProfileMeta,
+  };
 })();
